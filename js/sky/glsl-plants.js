@@ -123,7 +123,7 @@ in vec3 vSunL, vAmbL, vHaze;
 in vec2 vSunSide;
 in float vFog, vExpo;
 uniform vec3 uLeaf, uConifer, uGrass, uDry, uRock;
-uniform float uSnowCover, uWet, uTime, uOcean, uRime, uLeafCover, uSand;
+uniform float uSnowCover, uWet, uTime, uOcean, uRime, uLeafCover, uSand, uLights;
 out vec4 oColor;
 
 float hh(float a, float b) { return fract(sin(a * 127.1 + b * 311.7) * 43758.5453); }
@@ -164,6 +164,49 @@ float tuft(vec2 uv, float seed, float aa, int n, float wid) {
 float blob(vec2 uv, vec2 c, vec2 r, float seed, float aa) {
   float n = vn(uv * 7.0 + seed * 20.0) - 0.5;
   return cover(length((uv - c) / r) - 1.0 + n * 0.45, aa * 3.0);
+}
+
+// How wide a sprite is against its height (the vertex shader's aspectOf): the lights are placed in the sprite's own 0..1 and need it to be round.
+float aspectF(int t) {
+  if (t == 2) return 0.95;
+  if (t == 3) return 0.55;
+  if (t == 4) return 0.8;
+  if (t == 8) return 1.0;
+  return 1.6;                                           // acacia
+}
+
+// Christmas lights on a tree (broadleaf, conifer, palm, acacia, and the giant cactus): sixteen bulbs (ten on a small GPU) on the shape, the conifer wound round like the Christmas tree, the
+// others scattered through the crown, the cactus up its trunk and along its arms. Returns the glow (display-referred) and how much of the pixel it covers.
+#ifdef WOBBLY_ES2
+#define TREE_BULBS 10                                   // (a small GPU: fewer bulbs, so the shader stays within its instruction limit)
+#else
+#define TREE_BULBS 16
+#endif
+vec4 treeLights(vec2 uv, int type, float seed) {
+  vec3 sum = vec3(0.0);
+  float cov = 0.0;
+  float asp = aspectF(type);
+  for (int k = 0; k < TREE_BULBS; k++) {
+    float fk = float(k), t = (fk + 0.5) / float(TREE_BULBS);
+    vec2 p = vec2(0.5, 0.5);
+    float ang = fk * 2.39996 + seed * 6.28318, rr = sqrt(t) * 0.85;
+    if (type == 3) { float bv = 0.12 + 0.76 * t, bw = 0.40 * (1.0 - (bv - 0.08) / 0.92) * 0.8; p = vec2(0.5 + bw * sin(fk * 2.4 + seed * 6.0), bv); }
+    else if (type == 2) p = vec2(0.5 + 0.30 * rr * cos(ang), 0.66 + 0.25 * rr * sin(ang));
+    else if (type == 9) p = vec2(0.5 + 0.46 * rr * cos(ang), 0.82 + 0.085 * rr * sin(ang));
+    else if (type == 8) p = vec2(0.53 + 0.27 * rr * cos(ang), 0.79 + 0.11 * rr * sin(ang));
+    else {                                                // the giant cactus: round the trunk, then out along the arms it has
+      if (k < 10) p = vec2(0.5 + 0.085 * sin(fk * 2.1), 0.08 + 0.82 * fk / 9.0);
+      else if (k < 13) p = seed >= 0.5 ? vec2(0.24 + 0.13 * float(k - 10), 0.42) : vec2(0.5 + 0.085 * sin(fk * 2.1), 0.2 + 0.1 * float(k - 10));
+      else p = seed >= 0.25 ? vec2(0.5 + 0.13 * float(k - 12), 0.55) : vec2(0.5 + 0.085 * sin(fk * 2.1), 0.5 + 0.1 * float(k - 13));
+    }
+    vec2 d = (uv - p) * vec2(asp, 1.0);
+    float r = length(d);
+    float tw = 0.55 + 0.45 * sin(uTime * (1.6 + 0.5 * hh(fk, 1.0)) + fk * 1.9 + seed * 20.0);
+    float core = smoothstep(0.016, 0.006, r), halo = exp(-r * r / 0.00045);
+    sum += bulbColor(k - 5 * (k / 5)) * (core * 1.6 + halo * 0.7) * tw;
+    cov = max(cov, max(core, halo * 0.8 * tw));
+  }
+  return vec4(sum, cov);
 }
 
 void main() {
@@ -286,6 +329,11 @@ void main() {
     a = cover(length((uv - vec2(0.5, 0.32)) / vec2(0.5, 0.34 + 0.1 * n)) - 1.0, aa * 2.0) * step(0.0, uv.y);
     col = uRock * (0.65 + 0.6 * vn(uv * 14.0 + seed * 3.0)) * (0.7 + 0.5 * uv.y);
     shadeLow = 0.2;
+  }
+  if (uLights > 0.01 && (type == 2 || type == 3 || type == 4 || type == 8 || type == 9)) {   // Christmas lights on the trees once it is dark enough (uLights is 0 out of the season)
+    vec4 tl = treeLights(uv, type, seed);
+    emit += tl.rgb * uLights;
+    a = max(a, tl.a * 0.8 * uLights);
   }
   if (a < 0.02) discard;
 

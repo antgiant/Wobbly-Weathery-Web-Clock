@@ -64,4 +64,15 @@ export async function run(t) {
   const h2 = sea;
   t.check('no script or shader errors with the tree', h2.errors.length === 0, h2.errors.join(' | '));
   await h2.close();
+
+  // ---- Christmas lights on the trees: in the season (when the tree is on), only once it is dark enough ----
+  const lights = async (query, conf = {}) => { const k = await t.open({ fast: true, query: `${query}&lat=40.7&lon=-74&az=200&pitch=8`, conf: { clockStyle: 'solid', plants: true, hideSeconds: true, weatherMode: 'clear', ...conf }, width: 600, height: 340 }); await k.settle(2500); const v = await k.page.evaluate(() => window.__sky._xmasLights); const errs = k.errors.length; await k.close(); return { v, errs }; };
+  const night = await lights('t=2026-12-10T03:30:00Z&speed=0'), noonL = await lights('t=2026-12-10T17:00:00Z&speed=0'), treeOff = await lights('t=2026-12-10T03:30:00Z&speed=0&xmas=0'), july = await lights('t=2026-07-04T03:30:00Z&speed=0'), late = await lights('t=2026-12-10T21:00:00Z&speed=0'), storm = await lights('t=2026-12-10T21:00:00Z&speed=0', { weatherMode: 'storm' });
+  t.check('Christmas lights on the trees: full at night in the season', night.v === 1 && night.errs === 0, JSON.stringify(night));
+  t.check('and off at noon, off when the tree is off, off outside the season', noonL.v === 0 && treeOff.v === 0 && july.v === 0, JSON.stringify({ noonL, treeOff, july }));
+  t.check('a black storm brings them on earlier: at four in the afternoon, with the sun still above the horizon, they are off under a clear sky and on under a storm (people light up when it is that dark)', late.v === 0 && storm.v > 0.2, JSON.stringify({ late, storm }));
+  // the lights are really drawn: the same night, with and without them, differs in the picture where the trees are
+  const pic = async (xmas) => { const k = await t.open({ fast: true, query: `t=2026-12-10T03:30:00Z&speed=0&lat=40.7&lon=-74&az=200&pitch=8&biome=conifer&xmas=${xmas}`, conf: { clockStyle: 'solid', plants: true, hideSeconds: true, weatherMode: 'clear' }, width: 600, height: 340 }); await k.settle(2500); const buf = await k.shot(); const r = await t.analyze(k.page, buf, ({ at, w, h }) => { let bright = 0; for (let y = Math.floor(h * 0.3); y < Math.floor(h * 0.75); y += 2) for (let x = 0; x < w; x += 2) { const [r0, g0, b0] = at(x, y); if (Math.max(r0, g0, b0) > 170 && Math.max(r0, g0, b0) - Math.min(r0, g0, b0) > 90) bright++; } return { bright }; }); await k.close(); return r.bright; };
+  const lit = await pic(1), dark = await pic(0);
+  t.check('and they show: far more strongly coloured bright points among the trees with the lights than without', lit > dark + 40, `${lit} vs ${dark}`);
 }
