@@ -161,6 +161,36 @@ float tuft(vec2 uv, float seed, float aa, int n, float wid) {
   }
   return a;
 }
+float segCover(vec2 p, vec2 a, vec2 b, float w, float aa) {
+  vec2 pa = p - a, ba = b - a;
+  float t = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return cover(length(pa - ba * t) - w * (1.0 - 0.7 * t), aa);
+}
+// A leafless broadleaf: forked branches fanning out of the trunk top (not stripes), each with two twigs near its end.
+float bareBranches(vec2 uv, float seed, float aa) {
+  float r = 0.0;
+#ifdef WOBBLY_ES2
+  const int N = 4;
+#else
+  const int N = 6;
+#endif
+  for (int k = 0; k < N; k++) {
+    float fk = float(k);
+    float an = (fk - 0.5 * float(N - 1)) * (1.5 / float(N)) + (hh(seed, fk) - 0.5) * 0.35;
+    vec2 a = vec2(0.5, 0.40 + 0.05 * hh(seed, fk + 3.0));
+    vec2 d = vec2(sin(an), cos(an));
+    float len = 0.30 + 0.08 * hh(seed, fk + 7.0);
+    vec2 b = a + d * len;
+    r = max(r, segCover(uv, a, b, 0.016, aa * 1.5));
+    vec2 m = a + d * len * 0.6;
+    for (int j = 0; j < 2; j++) {
+      float sg = j == 0 ? -1.0 : 1.0;
+      float an2 = an + sg * (0.55 + 0.3 * hh(seed, fk + 11.0 + float(j)));
+      r = max(r, segCover(uv, m, m + vec2(sin(an2), cos(an2)) * len * 0.5, 0.010, aa * 1.5));
+    }
+  }
+  return r;
+}
 float blob(vec2 uv, vec2 c, vec2 r, float seed, float aa) {
   float n = vn(uv * 7.0 + seed * 20.0) - 0.5;
   return cover(length((uv - c) / r) - 1.0 + n * 0.45, aa * 3.0);
@@ -255,8 +285,7 @@ void main() {
       if (uLeafCover < 0.98) {                              // a season without full leaf: the crown thins to holes, and bare twigs show where it was
         float env = crown;
         crown *= step(1.0 - uLeafCover * 1.02, vn(uv * 17.0 + seed * 7.0));
-        float fk = fract(uv.x * 5.0 + uv.y * 2.3 + seed * 3.0);
-        twigs = env * (1.0 - uLeafCover) * smoothstep(0.07, 0.02, abs(fk - 0.5)) * step(0.34, uv.y);
+        twigs = bareBranches(uv, seed, aa) * (1.0 - smoothstep(0.55, 0.95, uLeafCover));
       }
     } else if (type == 9) {
       crown = max(blob(uv, vec2(0.5, 0.82), vec2(0.5, 0.11), seed, aa), blob(uv, vec2(0.3, 0.74), vec2(0.26, 0.07), seed + 4.0, aa));
