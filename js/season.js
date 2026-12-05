@@ -13,3 +13,14 @@ export function isChristmasSeason(date) {
   if (m === 11) return d <= 25;
   return m === 10 && d >= thanksgivingDay(date.getFullYear());
 }
+
+/**
+ * How brightly people have their Christmas lights on, 0 (off) .. 1 (full), from the sun's height in degrees: off in daylight, coming on as the sun gets to the horizon and full
+ * by the time it is 3 degrees below it (dusk: the hour people switch them on). A dark, stormy day counts as later in the day: `cloudDark` (0 clear .. 1 black storm) lowers the
+ * sun's height by up to 5 degrees, so lights come on at noon under the blackest cloud and, in a lighter overcast, a little before dusk.
+ */
+export function christmasLightsLevel(sunAltDeg, cloudDark = 0) {
+  const alt = (Number.isFinite(sunAltDeg) ? sunAltDeg : 90) - 5 * Math.min(1, Math.max(0, Number.isFinite(cloudDark) ? cloudDark : 0));
+  const t = Math.min(1, Math.max(0, (1 - alt) / 4));
+  return t * t * (3 - 2 * t);
+}

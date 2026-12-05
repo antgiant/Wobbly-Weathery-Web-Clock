@@ -96,3 +96,6 @@ Shares are dealt by `FULL_COST` in `tests/run.mjs` (the average of runs 207 and 
 
 
 **2026-11-22: snow piles up** while it snows (`snowPile` in `js/sky/data.js`: about 20 minutes to full, melting in 90, three times as fast above 2 degrees; the ground, the plants and the caps on the digits follow it). Not on `main` yet: this and the two items above are on branch `claude/brave-lovelace-fp2906` only.
+
+
+**2026-12-04: Christmas lights on the trees.** While the Christmas tree is on (Thanksgiving to Christmas Day, or `?xmas=1`), the broadleaf trees, conifers, palms, acacias and the giant cactus (trunk and arms) carry a string of lights (`treeLights` in `js/sky/glsl-plants.js`; 16 bulbs, 10 on a small GPU), lit only once it is dark enough: `christmasLightsLevel` in `js/season.js` (off in daylight, coming on as the sun reaches the horizon, full 3 degrees below it; a stormy day counts as later by up to 5 degrees of sun height). Unit tests, browser tests (night, noon, tree off, off season, storm, and that the bulbs really show in the picture), screenshots of forest, conifer, desert and tropical. NOT done: bulbs on shrubs, bare winter twigs get the same scatter as leafy crowns (it looks fine), far trees show little (the bulbs are a fraction of the tree), the lights are not reflected in the sea or wet ground.

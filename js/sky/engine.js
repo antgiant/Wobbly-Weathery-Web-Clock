@@ -13,6 +13,7 @@
 
 import { Lightning } from './lightning.js';
 import { Accumulator } from './accumulate.js';
+import { christmasLightsLevel } from '../season.js';
 import { rainbowStrength } from './rainbow.js';
 import { auroraView } from './aurora.js';
 import { Capability, RUNG_OF, quietFor } from './capability.js';
@@ -1554,6 +1555,8 @@ export class SkyEngine {
     this._3f('uDry', pal.dry); this._3f('uRock', pal.rock);
     this._1f('uSnowCover', Math.max(pal.snow || 0, w.snowCover, this.snowPile || 0));
     this._1f('uRime', !K || K.weather ? (w.rime || 0) : 0);
+    this._xmasLights = s.tree && s.tree.on ? christmasLightsLevel(sky.sun.alt, w.cloudDark) : 0;      // Christmas lights on the trees: in the season (when the tree is on), once it is dark enough
+    this._1f('uLights', this._xmasLights);
     this._1f('uSand', this._sandLevel || 0);
     this._1f('uLeafCover', pal.leafCover == null ? 1 : pal.leafCover);
     this._1f('uOcean', s.landscape.ocean ? 1 : 0);
