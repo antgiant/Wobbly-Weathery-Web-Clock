@@ -170,23 +170,23 @@ float segCover(vec2 p, vec2 a, vec2 b, float w, float aa) {
 float bareBranches(vec2 uv, float seed, float aa) {
   float r = 0.0;
 #ifdef WOBBLY_ES2
-  const int N = 4;
+  const int N = 5;
 #else
-  const int N = 6;
+  const int N = 7;
 #endif
   for (int k = 0; k < N; k++) {
     float fk = float(k);
-    float an = (fk - 0.5 * float(N - 1)) * (1.5 / float(N)) + (hh(seed, fk) - 0.5) * 0.35;
-    vec2 a = vec2(0.5, 0.40 + 0.05 * hh(seed, fk + 3.0));
+    float an = (fk - 0.5 * float(N - 1)) * (2.2 / float(N)) + (hh(seed, fk) - 0.5) * 0.25;
+    vec2 a = vec2(0.5, 0.40 + 0.05 * hh(seed, fk + 3.0));   // the limbs reach out to the edge of the crown (x 0.11-0.89, up to y 0.98)
     vec2 d = vec2(sin(an), cos(an));
-    float len = 0.30 + 0.08 * hh(seed, fk + 7.0);
+    float len = 0.62 - 0.25 * abs(an) + 0.08 * hh(seed, fk + 7.0);
     vec2 b = a + d * len;
-    r = max(r, segCover(uv, a, b, 0.016, aa * 1.5));
-    vec2 m = a + d * len * 0.6;
+    r = max(r, segCover(uv, a, b, 0.018, aa * 1.5));
+    vec2 m = a + d * len * 0.5;
     for (int j = 0; j < 2; j++) {
       float sg = j == 0 ? -1.0 : 1.0;
       float an2 = an + sg * (0.55 + 0.3 * hh(seed, fk + 11.0 + float(j)));
-      r = max(r, segCover(uv, m, m + vec2(sin(an2), cos(an2)) * len * 0.5, 0.010, aa * 1.5));
+      r = max(r, segCover(uv, m, m + vec2(sin(an2), cos(an2)) * len * 0.55, 0.010, aa * 1.5));
     }
   }
   return r;
