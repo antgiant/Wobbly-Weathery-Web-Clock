@@ -35,6 +35,7 @@ export function applyLocation() {
     if (z && Number.isFinite(z.lightPollution)) state.lpBortle = z.lightPollution;
   } catch (_) { /* ignore */ }
   engine.set({ lat, lon, elevM, bortle: bortleFromSettings() });
+  applyPlants();                                          // the leaves follow the latitude
 }
 
 
@@ -192,6 +193,10 @@ export function stepSnowPile() {
   engine.snowPile = level;
   if (Math.abs(level - snowShown) > 0.04 || (level === 0) !== (snowShown === 0)) { snowShown = level; applyPlants(); }
 }
+function located() {
+  const lat = num(ov.lat ?? conf.location_latitude, NaN), lon = num(ov.lon ?? conf.location_longitude, NaN);
+  return Number.isFinite(lat) && Number.isFinite(lon) && !(lat === -1 && lon === -1);
+}
 export function applyPlants() {
   if (!engine) return;
   applyTree();
@@ -200,7 +205,7 @@ export function applyPlants() {
   const on = !!conf.plants && !water && type !== 'city' && b.kind !== 'water';
   const season = seasonFromClimate(now(), b.lat ?? num(conf.location_latitude, DEFAULT_LAT), b, state.climate);
   const w = engine.s.weather;
-  const pal = paletteFor(b, season, Math.max(w.snowCover || 0, snowPile.level), b.rgb, foliage(now(), b.lat ?? num(conf.location_latitude, DEFAULT_LAT), b, state.climate));
+  const pal = paletteFor(b, season, Math.max(w.snowCover || 0, snowPile.level), b.rgb, located() ? foliage(now(), b.lat ?? num(conf.location_latitude, DEFAULT_LAT), b, state.climate) : null);      // before the place is known, full leaves (not the bare winter of the default latitude)
   // ground colours follow the biome too (the ocean keeps its own water shading)
   if (!water && type !== 'city') engine.set({ ground: { g1: pal.ground, g2: pal.ground2 } });
   else engine.set({ ground: null });
