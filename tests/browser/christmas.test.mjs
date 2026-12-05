@@ -1,6 +1,6 @@
-// From Thanksgiving to Christmas: a lit tree in the scene (floating at sea) and, left on Automatic, the coloured-lights clock.
+// From Thanksgiving to New Year's Eve: a lit tree in the scene (floating at sea) and, left on Automatic, the coloured-lights clock.
 export const name = 'christmas';
-export const covers = 'Thanksgiving-to-Christmas season by date: lit tree on land and at sea, coloured-lights clock, user choice wins';
+export const covers = 'Thanksgiving-to-New-Year\'s-Eve season by date, ending as the year changes: lit tree on land and at sea, coloured-lights clock, user choice wins';
 
 const state = (page) => page.evaluate(() => ({ tree: window.__sky.s.tree.on, ocean: window.__sky.s.landscape.ocean, style: document.body.dataset.clockstyle, mode: window.__sky.glass.mode, glow: window.__sky.glass.glow }));
 
@@ -10,7 +10,9 @@ export async function run(t) {
     { when: '2026-11-26T17:00:00Z', tree: true, style: 'stained', label: 'Thanksgiving itself (Nov 26 2026)' },
     { when: '2026-12-10T17:00:00Z', tree: true, style: 'stained', label: 'December 10' },
     { when: '2026-12-25T17:00:00Z', tree: true, style: 'stained', label: 'Christmas Day' },
-    { when: '2026-12-26T17:00:00Z', tree: false, style: 'glass', label: 'December 26' },
+    { when: '2026-12-26T17:00:00Z', tree: true, style: 'stained', label: 'December 26 (the season now runs to New Year\'s Eve)' },
+    { when: '2027-01-01T04:59:59Z', tree: true, style: 'stained', label: 'the last second of the year in New York (04:59:59 UTC)' },
+    { when: '2027-01-01T05:00:00Z', tree: false, style: 'glass', label: 'the first second of the new year in New York (05:00:00 UTC)' },
     { when: '2026-07-04T17:00:00Z', tree: false, style: 'glass', label: 'July 4' },
   ];
   for (const c of cases) {
@@ -75,4 +77,17 @@ export async function run(t) {
   const pic = async (xmas) => { const k = await t.open({ fast: true, query: `t=2026-12-10T03:30:00Z&speed=0&lat=40.7&lon=-74&az=200&pitch=8&biome=conifer&xmas=${xmas}`, conf: { clockStyle: 'solid', plants: true, hideSeconds: true, weatherMode: 'clear' }, width: 600, height: 340 }); await k.settle(2500); const buf = await k.shot(); const r = await t.analyze(k.page, buf, ({ at, w, h }) => { let bright = 0; for (let y = Math.floor(h * 0.3); y < Math.floor(h * 0.75); y += 2) for (let x = 0; x < w; x += 2) { const [r0, g0, b0] = at(x, y); if (Math.max(r0, g0, b0) > 170 && Math.max(r0, g0, b0) - Math.min(r0, g0, b0) > 90) bright++; } return { bright }; }); await k.close(); return r.bright; };
   const lit = await pic(1), dark = await pic(0);
   t.check('and they show: far more strongly coloured bright points among the trees with the lights than without', lit > dark + 40, `${lit} vs ${dark}`);
+
+  // ---- the season ends as the year really changes, with the page running: the tree is lit at 23:59:57 and gone within a second of midnight ----
+  const ny = await t.open({ query: 'speed=1&lat=40.7&lon=-74', load: false, conf: { clockStyle: 'auto', plants: false, weatherMode: 'clear', hideSeconds: false } });
+  await ny.page.clock.install({ time: new Date('2027-01-01T04:59:56.000Z') });
+  await ny.page.goto(ny.url); await ny.ready();
+  const treeNow = () => ny.page.evaluate(() => ({ tree: window.__sky.s.tree.on, style: document.body.dataset.clockstyle, at: new Date().toISOString() }));
+  const before = await treeNow();
+  await ny.page.clock.runFor(1500);
+  const still = await treeNow();
+  await ny.page.clock.runFor(2000);
+  const after = await treeNow();
+  t.check('the new year, live: lit just before midnight (23:59:57 and 23:59:59 in New York), and gone by one second past it, the clock style back to glass with it', before.tree === true && still.tree === true && after.tree === false && after.style === 'glass' && after.at >= '2027-01-01T05:00:00' && after.at < '2027-01-01T05:00:02', JSON.stringify({ before, still, after }));
+  await ny.close();
 }

@@ -173,7 +173,7 @@ export function currentBiome() {
 // landscape is the ocean.
 export function applyTree() {
   if (!engine) return;
-  const on = ov.xmas != null ? ov.xmas === '1' : (conf.holidayTree !== false && isChristmasSeason(now()));
+  const on = ov.xmas != null ? ov.xmas === '1' : (conf.holidayTree !== false && isChristmasSeason(now(), conf.timeZone));
   const lat = num(ov.lat ?? conf.location_latitude, DEFAULT_LAT);
   engine.setTree({ on, az: (lat >= 0 ? 180 : 0) + (lat >= 0 ? 24 : -24), dist: 30, h: 10 });
 }

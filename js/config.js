@@ -153,7 +153,7 @@ try {
 export function clockStyleNow() {
   if (conf.clockStyle === 'glass' || conf.clockStyle === 'stained' || conf.clockStyle === 'solid') return conf.clockStyle;
   if (lowPower()) return 'solid';
-  return isChristmasSeason(simNow()) ? 'stained' : 'glass';
+  return isChristmasSeason(simNow(), conf.timeZone) ? 'stained' : 'glass';
 }
 
 /** 24-hour time unless the user chose; until then whatever the browser's locale uses. */
