@@ -7,7 +7,8 @@
 //   dim.js         night dimming                     scheduler.js   the single timer
 
 import { conf, clockStyleNow, lowPower, vars, cap, adjustTimeSize } from '../config.js';
-import { getSim } from '../simtime.js';
+import { getSim, now } from '../simtime.js';
+import { untilDateChanges } from '../timezone.js';
 import { SkyEngine } from './engine.js';
 import { RUNG_OF } from './capability.js';
 import { applyLadderUi } from './ladderui.js';
@@ -151,6 +152,10 @@ function init() {
   window.addEventListener('offline', () => applyWeather());               // the status line says "offline"
   every('timedata', syncTimeData, () => (simActive() ? 4000 : 60000));     // history and seasons follow the (simulated) date
   every('tree', applyTree, () => (simActive() ? 4000 : 60000));            // Thanksgiving arrives, or time travel moves the date
+  {                                                                         // and the season ends exactly as the year changes: one timer to the next midnight (at most an hour: a device clock that jumped is caught), not a poll every second
+    const atMidnight = () => setTimeout(() => { if (!simActive()) { applyTree(); glassRef?.apply(); } atMidnight(); }, untilDateChanges(now(), 3600000));
+    atMidnight();
+  }
   every('follow', applyView, () => (followActive() ? (simFast() ? 1000 : 15000) : Infinity));   // the sun moves 15 degrees an hour
   every('ink', updateClockColor, () => ((clockStyleNow() === 'solid' || conf.screenMode === 'led') && conf.clockColor === 'auto' ? 3000 : 30000), 1200);
   every('favicon', updateFavicon, 60000, 1200);

@@ -1,17 +1,28 @@
-// The Christmas season: from US Thanksgiving (the fourth Thursday of November) to Christmas Day, in the viewer's
-// own calendar (the date the clock is showing, so time travel works). Pure functions: testable in node.
+// The Christmas season: from US Thanksgiving (the fourth Thursday of November) to New Year's Eve, ending exactly as the year changes, by the calendar the clock is showing: the date
+// of the time being shown (time travel works), in the time zone the digits show when one is chosen (else the device's own). Pure functions: testable in node.
 
 /** Day of the month of the fourth Thursday of November. */
 export function thanksgivingDay(year) {
-  const first = new Date(year, 10, 1).getDay();            // 0 Sunday .. 6 Saturday
+  const first = new Date(year, 10, 1).getDay();            // 0 Sunday .. 6 Saturday (the weekday of a date is the same everywhere)
   return 1 + ((4 - first + 7) % 7) + 21;
 }
 
-/** True from Thanksgiving through December 25 (local time of `date`). */
-export function isChristmasSeason(date) {
-  const m = date.getMonth(), d = date.getDate();
-  if (m === 11) return d <= 25;
-  return m === 10 && d >= thanksgivingDay(date.getFullYear());
+/** The calendar date {y, m (0 to 11), d} of a moment on the wall of a time zone (the device's own when none, or a name that is not a zone). */
+export function calendarIn(date, zone) {
+  if (zone && typeof zone === 'string') {
+    try {
+      const p = {}; for (const x of new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(date)) p[x.type] = Number(x.value);
+      return { y: p.year, m: p.month - 1, d: p.day };
+    } catch (_) { /* not a zone: the device's own */ }
+  }
+  return { y: date.getFullYear(), m: date.getMonth(), d: date.getDate() };
+}
+
+/** True from Thanksgiving through the last second of December 31: the season ends at the stroke of midnight that brings the new year (on the wall of `zone`, else the device's own). */
+export function isChristmasSeason(date, zone) {
+  const { y, m, d } = calendarIn(date, zone);
+  if (m === 11) return true;
+  return m === 10 && d >= thanksgivingDay(y);
 }
 
 /**

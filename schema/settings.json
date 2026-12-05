@@ -75,7 +75,7 @@
    "label": "Style",
    "shareable": true,
    "preset": true,
-   "doc": "auto (liquid glass; coloured tube from Thanksgiving to Christmas) | glass | stained (coloured tube) | solid",
+   "doc": "auto (liquid glass; coloured tube from Thanksgiving to New Year's Eve) | glass | stained (coloured tube) | solid",
    "requiresValue": {
     "auto": [
      "gles3"
@@ -204,7 +204,7 @@
    "label": "Christmas tree",
    "shareable": true,
    "preset": true,
-   "doc": "a lit Christmas tree in the scene from Thanksgiving to Christmas",
+   "doc": "a lit Christmas tree in the scene from Thanksgiving to New Year's Eve",
    "requires": [
     "gles3"
    ],

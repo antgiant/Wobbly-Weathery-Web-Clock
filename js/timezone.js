@@ -20,3 +20,14 @@ export function wallTime(date, zone = conf.timeZone) {
 
 /** Options to add to toLocaleTimeString so a time is shown in the chosen zone. */
 export const zoneOptions = () => (zoneActive() ? { timeZone: conf.timeZone } : {});
+
+/** Milliseconds until the next midnight on the wall of a zone (the device's own when none): what the Christmas season waits for to end exactly as the year changes. */
+export function msUntilMidnight(date, zone = conf.timeZone) {
+  const w = wallTime(date, zone);
+  return ((23 - w.h) * 3600 + (59 - w.m) * 60 + (60 - w.s)) * 1000 - date.getMilliseconds();
+}
+
+/** How long to wait before looking at the date again: at most `maxMs`, less when midnight comes first (so a date that changes is seen the moment it does). */
+export function untilDateChanges(date, maxMs, zone = conf.timeZone) {
+  return Math.max(250, Math.min(maxMs, msUntilMidnight(date, zone) + 40));
+}

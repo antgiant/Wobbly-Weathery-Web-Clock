@@ -389,7 +389,7 @@ export function initGlass(engine, getBasis) {
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });
   let lastStyle = style();
-  every('glass-style', () => { if (style() !== lastStyle) { lastStyle = style(); apply(); } }, () => (getSim() ? 4000 : 60000));   // the season (or time travel) changed the automatic style
+  every('glass-style', () => { if (style() !== lastStyle) { lastStyle = style(); apply(); } }, () => (getSim() ? 4000 : 60000));   // the season (or time travel) changed the automatic style (the new year is caught by app.js's midnight timer)
   every('glass-light', () => { updateLight(); if (active()) schedule('the light timer'); }, () => (active() ? (engine.knobs && engine.knobs.cadence === 'minute' ? 60000 : engine.knobs && engine.knobs.seconds === 'off' ? 10000 : 1000) : Infinity));       // (the ladder slows it on the slow rungs)   // the light moves with the sun; also re-measures the digits
   engine.onFrame(() => { if (active() && !engine._lightInit) { engine._lightInit = true; updateLight(); } });
   engine.onFrame(stepDrops);
