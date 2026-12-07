@@ -205,43 +205,23 @@ float bareBranches(vec2 uv, float seed, float aa) {
   return r;
 }
 float ell(vec2 p, vec2 c, vec2 r, float aa) { return cover(length((p - c) / r) - 1.0, aa); }
-// A camel (head to the left) in the sprite's own height units, p measured from its feet. Returns the coverage; the robe colours are set below.
-float camel(vec2 p, float k, float aa) {
-  float sw = 0.012 * sin(uTime * 1.3 + k * 2.0);
-  float c = ell(p, vec2(0.0, 0.34), vec2(0.27, 0.10), aa);
-  c = max(c, ell(p, vec2(0.03, 0.45), vec2(0.085, 0.07), aa));
-  c = max(c, segCover(p, vec2(-0.20, 0.38), vec2(-0.33, 0.60), 0.045, aa));
-  c = max(c, ell(p, vec2(-0.39, 0.62), vec2(0.075, 0.035), aa));
-  c = max(c, segCover(p, vec2(-0.17 + sw, 0.28), vec2(-0.18 - sw, 0.0), 0.022, aa));
-  c = max(c, segCover(p, vec2(-0.10 - sw, 0.28), vec2(-0.11 + sw, 0.0), 0.022, aa));
-  c = max(c, segCover(p, vec2(0.11 - sw, 0.28), vec2(0.12 + sw, 0.0), 0.022, aa));
-  c = max(c, segCover(p, vec2(0.19 + sw, 0.28), vec2(0.20 - sw, 0.0), 0.022, aa));
-  return c;
-}
-// Three wise men on camels, walking left. y0 lifts them onto a boat's deck. Returns the colour and glow too.
-float caravan(vec2 uv, float y0, float aa, out vec3 rgb, out vec3 glow) {
-  float cov = 0.0;
-  rgb = vec3(0.0); glow = vec3(0.0);
-  float yy = (uv.y - y0) / (1.0 - y0);
-  for (int i = 0; i < 3; i++) {
-    float fi = float(i);
-    float cx = 0.2 + 0.3 * fi;
-    vec2 p = vec2((uv.x - cx) * 2.6, yy) * vec2(1.0, 1.0);
-    p.y = yy * 0.98;
-    float cm = camel(p, fi, aa * 2.6);
-    vec3 robe = i == 0 ? vec3(0.55, 0.06, 0.08) : (i == 1 ? vec3(0.08, 0.16, 0.55) : vec3(0.35, 0.12, 0.50));
-    float body = ell(p, vec2(0.02, 0.62), vec2(0.065, 0.11), aa * 2.6);
-    float head = ell(p, vec2(0.02, 0.77), vec2(0.04, 0.045), aa * 2.6);
-    float crown = cover(abs(p.x - 0.02) - 0.045, aa * 2.6) * step(0.805, p.y) * step(p.y, 0.855);
-    float gift = cover(max(abs(p.x + 0.07) - 0.035, abs(p.y - 0.64) - 0.035), aa * 2.6);
-    rgb = mix(rgb, vec3(0.22, 0.15, 0.08), cm);
-    rgb = mix(rgb, robe, body);
-    rgb = mix(rgb, vec3(0.55, 0.38, 0.26), head);
-    rgb = mix(rgb, vec3(0.95, 0.72, 0.2), max(crown, gift));
-    glow += vec3(0.5, 0.36, 0.1) * max(crown, gift);
-    cov = max(cov, max(max(cm, body), max(head, max(crown, gift))));
+// The leaves a thinning tree has left: clumps (puffs on a jittered grid, each there or not by the tree's leaf cover lc, and smaller as it thins), so what is left is separate puffs of
+// leaf with the branches between them, not a crown full of pinholes. At full leaf the puffs meet and the caller uses the whole crown.
+float leafClumps(vec2 uv, float seed, float lc, float aa) {
+  float R = (0.07 + 0.2 * lc * lc) * 5.0;
+  vec2 g = uv * 5.0 + seed * 3.0;
+  vec2 ci = floor(g);
+  float rag = 0.25 * (vn(uv * 13.0 + seed) - 0.5);
+  float m = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 c = ci + vec2(float(i), float(j));
+      vec2 h = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453);
+      float d = length(g - (c + 0.2 + 0.6 * h)) - R * (0.7 + 0.6 * h.y) + rag;
+      m = max(m, step(h.x, 0.15 + 0.95 * lc) * cover(d, aa * 12.0));
+    }
   }
-  return cov;
+  return m;
 }
 float blob(vec2 uv, vec2 c, vec2 r, float seed, float aa) {
   float n = vn(uv * 7.0 + seed * 20.0) - 0.5;
@@ -334,12 +314,9 @@ void main() {
       crown = max(blob(uv, vec2(0.5, 0.68), vec2(0.34, 0.30), seed, aa),
               max(blob(uv, vec2(0.33, 0.58), vec2(0.22, 0.2), seed + 2.0, aa), blob(uv, vec2(0.67, 0.6), vec2(0.22, 0.2), seed + 5.0, aa)));
       leaf *= 0.7 + 0.6 * vn(uv * 11.0 + seed * 9.0);
-      if (uLeafCover < 0.98) {                              // a season without full leaf: the crown thins to holes, and bare twigs show where it was
-        float env = crown;
-        float rim = length((uv - vec2(0.5, 0.66)) / vec2(0.46, 0.40));                  // 0 in the middle of the crown, 1 at its edge
-        float score = 0.55 * (0.65 * vn(uv * 9.0 + seed * 7.0) + 0.35 * vn(uv * 21.0 + seed * 3.0)) + 0.45 * (1.0 - rim) + 0.15 * (uv.y - 0.5);
-        crown *= smoothstep(1.0 - uLeafCover, 1.0 - uLeafCover + 0.05, score);          // leaves go from the rim and the underside first, in clumps (not pinholes)
-        twigs = bareBranches(uv, seed, aa) * (1.0 - smoothstep(0.55, 0.95, uLeafCover));
+      if (uLeafCover < 0.98) {                              // a season without full leaf: clumps of leaf along the branches, the bare twigs showing between them
+        twigs = bareBranches(uv, seed, aa);
+        crown *= max(leafClumps(uv, seed, uLeafCover, aa), smoothstep(0.82, 0.98, uLeafCover));
       }
     } else if (type == 9) {
       crown = max(blob(uv, vec2(0.5, 0.82), vec2(0.5, 0.11), seed, aa), blob(uv, vec2(0.3, 0.74), vec2(0.26, 0.07), seed + 4.0, aa));
