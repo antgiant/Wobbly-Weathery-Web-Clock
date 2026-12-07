@@ -1,5 +1,5 @@
 // Run: node tests/unit/season.mjs
-import { thanksgivingDay, isChristmasSeason, christmasLightsLevel, calendarIn } from '../../js/season.js';
+import { thanksgivingDay, isChristmasSeason, christmasLightsLevel, calendarIn, bethlehemBearing } from '../../js/season.js';
 let fails = 0;
 const check = (n, ok, x = '') => { console.log((ok ? 'PASS ' : 'FAIL ') + n + ' ' + x); if (!ok) fails++; };
 const known = { 2023: 23, 2024: 28, 2025: 27, 2026: 26, 2027: 25, 2028: 23 };   // Thanksgiving dates
@@ -25,5 +25,9 @@ check('exactly at the new year in New York: 23:59:59.999 on Dec 31 (04:59:59.999
 check('the same moments in Tokyo (14 hours on): Dec 31 14:59:59.999 UTC is in, 15:00 UTC (midnight in Tokyo) is out', isChristmasSeason(new Date('2026-12-31T14:59:59.999Z'), tokyo) && !isChristmasSeason(new Date('2026-12-31T15:00:00.000Z'), tokyo));
 check('a clock showing Tokyo is out of the season at 23:30 UTC on Dec 31 while one showing London is still in; the start follows the zone too (Thanksgiving 2026 is Nov 26)', !isChristmasSeason(new Date('2026-12-31T23:30:00Z'), tokyo) && isChristmasSeason(new Date('2026-12-31T23:30:00Z'), 'Europe/London') && !isChristmasSeason(new Date('2026-11-26T04:30:00Z'), ny) && isChristmasSeason(new Date('2026-11-26T05:00:00Z'), ny) && isChristmasSeason(new Date('2026-11-26T04:30:00Z'), tokyo));
 check('a name that is not a zone, or none, means the device\'s own calendar', (() => { const d = new Date(2026, 11, 31, 23, 59, 59, 999); return isChristmasSeason(d) && isChristmasSeason(d, 'Not/AZone') && isChristmasSeason(d, '') && !isChristmasSeason(new Date(2027, 0, 1, 0, 0, 0, 0)) && calendarIn(d).d === 31; })());
+// the nativity faces Bethlehem: due-ish directions from well-known places (great-circle start bearings)
+const near = (a, b, tol = 2) => Math.abs(((a - b + 540) % 360) - 180) <= tol;
+check('Bethlehem from New York is north-east (about 54 degrees), from London east-south-east (about 114), from Sydney west-north-west (about 287), from Tokyo north-west (about 304)', near(bethlehemBearing(40.7, -74), 54, 3) && near(bethlehemBearing(51.5, -0.12), 114, 3) && near(bethlehemBearing(-33.87, 151.2), 287, 3) && near(bethlehemBearing(35.68, 139.7), 304, 3), [bethlehemBearing(40.7, -74), bethlehemBearing(51.5, -0.12), bethlehemBearing(-33.87, 151.2), bethlehemBearing(35.68, 139.7)].map(Math.round).join(' '));
+check('Bethlehem due north, due south of it, and standing in it: sensible numbers, never NaN', near(bethlehemBearing(10, 35.2024), 0, 1) && near(bethlehemBearing(50, 35.2024), 180, 1) && Number.isFinite(bethlehemBearing(31.7054, 35.2024)));
 console.log(fails ? `${fails} FAILED` : 'all passed');
 process.exit(fails ? 1 : 0);

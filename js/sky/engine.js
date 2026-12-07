@@ -292,6 +292,7 @@ export class SkyEngine {
     };
     this.texMilky = mk(gl.REPEAT);
     this.texMoon = mk(gl.CLAMP_TO_EDGE);
+    this.texXmas = mk(gl.CLAMP_TO_EDGE);                       // data/xmas.png: the yard-cutout nativity and the wise men (tools/bake-xmas.py)
 
     this.texSkyline = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.texSkyline);
@@ -316,6 +317,9 @@ export class SkyEngine {
     this.treeBuf = gl.createBuffer();
     this.vaoTree = gl.createVertexArray();
     this._instanceAttribs(this.vaoTree, this.treeBuf);
+    // the rest of the Christmas scene: on land the nativity, the wise men and sheep; at sea the star and the boat of wise men
+    this.sceneLandBuf = gl.createBuffer(); this.vaoSceneLand = gl.createVertexArray(); this._instanceAttribs(this.vaoSceneLand, this.sceneLandBuf);
+    this.sceneSeaBuf = gl.createBuffer(); this.vaoSceneSea = gl.createVertexArray(); this._instanceAttribs(this.vaoSceneSea, this.sceneSeaBuf);
     for (const [vao, buf] of [[this.vaoStars, this.starBuf], [this.vaoPlanets, this.planetBuf]]) {
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -387,6 +391,14 @@ export class SkyEngine {
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
         this.assets.milky = true;
+      }),
+      img('data/xmas.png').then(im => {
+        gl.bindTexture(gl.TEXTURE_2D, this.texXmas);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+        gl.generateMipmap(gl.TEXTURE_2D);                    // (1024 x 1024: a power of two, so a small GPU can mip it too)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        this.assets.xmas = true;
       }),
       img('data/moon.jpg').then(im => {
         gl.bindTexture(gl.TEXTURE_2D, this.texMoon);
@@ -1514,17 +1526,38 @@ export class SkyEngine {
     this.dirty = true;
   }
 
-  /** Christmas tree standing `dist` m away towards compass bearing `az` degrees, `h` m tall; floats on the sea when the landscape is ocean. */
-  setTree({ on, az, dist, h }) {
+  /**
+   * The Christmas scene. The tree stands `dist` m away towards compass bearing `az` degrees, `h` m tall (it floats on the sea when the landscape is ocean). With `scene` ({ az }, the
+   * bearing of Bethlehem) the rest stands round the viewer, a quarter turn apart so something is always in view as the camera roves: the nativity towards `scene.az` (a star at sea),
+   * the wise men on camels a quarter turn clockwise of it (on a boat at sea), the sheep behind (none at sea); the tree is a quarter turn the other way.
+   */
+  setTree({ on, az, dist, h, scene }) {
     const gl = this.gl, t = this.s.tree;
     if (on !== undefined) t.on = on;
     if (az != null) t.az = az;
     if (dist != null) t.dist = dist;
     if (h != null) t.h = h;
-    const x = Math.sin(t.az * DEG) * t.dist, z = Math.cos(t.az * DEG) * t.dist;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.treeBuf);
-    const tree = new Float32Array([x, z, t.h, 10, 0.37, 0.5, x, z, t.h, 11, 0.37, 0.5]);
-    gl.bufferData(gl.ARRAY_BUFFER, this.es2 ? this._expand(tree, 2) : tree, gl.STATIC_DRAW);
+    if (scene) t.scene = scene;
+    const at = (a, d) => [Math.sin(a * DEG) * d, Math.cos(a * DEG) * d];
+    const put = (buf, list) => {
+      const arr = new Float32Array(list.flat());
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, this.es2 ? this._expand(arr, list.length) : arr, gl.STATIC_DRAW);
+    };
+    const [x, z] = at(t.az, t.dist);
+    put(this.treeBuf, [[x, z, t.h, 10, 0.37, 0.5], [x, z, t.h, 11, 0.37, 0.5]]);
+    const B = t.scene ? t.scene.az : t.az + 90;
+    const land = [[...at(B, 26), 9, 12, 0.5, 0.5], [...at(B + 90, 24), 6.2, 13, 0.5, 0.5]];
+    for (let i = 0; i < 8; i++) {                                       // sheep scattered about behind the viewer
+      const r = (k) => { const v = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+      land.push([...at(B + 180 + (r(1) - 0.5) * 80, 12 + r(2) * 22), 1.3 + 0.3 * r(3), 16, r(4), r(5)]);
+    }
+    land.sort((a, b) => Math.hypot(b[0], b[1]) - Math.hypot(a[0], a[1]));       // far to near, as the plants are
+    this._sceneLandN = land.length;
+    put(this.sceneLandBuf, land);
+    const sea = [[...at(B, 60), 24, 15, 0.5, 0.5], [...at(B + 90, 24), 7.4, 14, 0.5, 0.5]];
+    this._sceneSeaN = sea.length;
+    put(this.sceneSeaBuf, sea);
     this.dirty = true;
   }
 
@@ -1568,6 +1601,9 @@ export class SkyEngine {
     if (treeOn) {                                   // the tree last, it is nearer than most plants; on the sea its reflection goes with it
       gl.bindVertexArray(this.vaoTree);
       this._drawSprites(s.landscape.ocean ? 2 : 1);
+      this._1i('uXmas', 11); this._bind(11, this.texXmas);
+      gl.bindVertexArray(s.landscape.ocean ? this.vaoSceneSea : this.vaoSceneLand);
+      this._drawSprites(s.landscape.ocean ? this._sceneSeaN : this._sceneLandN);
     }
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);

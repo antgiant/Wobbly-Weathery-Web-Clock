@@ -52,6 +52,11 @@ float aspectOf(int t) {
   if (t == 4) return 0.8;
   if (t == 7) return 1.5;
   if (t == 8) return 1.0;
+  if (t == 12) return 1.271;                            // nativity (512 x 403 of data/xmas.png)
+  if (t == 13) return 2.124;                            // wise men on camels (960 x 452)
+  if (t == 14) return 1.996;                            // ... on a boat (the same, lifted by 0.06 of the height, its feet inside a hull 0.23 high)
+  if (t == 15) return 0.5;                              // the Christmas star over the sea
+  if (t == 16) return 1.3;                              // a sheep
   if (t >= 10) return 0.62;                             // Christmas tree
   return 1.6;                                           // acacia
 }
@@ -124,6 +129,7 @@ in vec2 vSunSide;
 in float vFog, vExpo;
 uniform vec3 uLeaf, uConifer, uGrass, uDry, uRock;
 uniform float uSnowCover, uWet, uTime, uOcean, uRime, uLeafCover, uSand, uLights;
+uniform sampler2D uXmas;                                // the yard-cutout nativity and wise men (tools/bake-xmas.py)
 out vec4 oColor;
 
 float hh(float a, float b) { return fract(sin(a * 127.1 + b * 311.7) * 43758.5453); }
@@ -190,6 +196,45 @@ float bareBranches(vec2 uv, float seed, float aa) {
     }
   }
   return r;
+}
+float ell(vec2 p, vec2 c, vec2 r, float aa) { return cover(length((p - c) / r) - 1.0, aa); }
+// A camel (head to the left) in the sprite's own height units, p measured from its feet. Returns the coverage; the robe colours are set below.
+float camel(vec2 p, float k, float aa) {
+  float sw = 0.012 * sin(uTime * 1.3 + k * 2.0);
+  float c = ell(p, vec2(0.0, 0.34), vec2(0.27, 0.10), aa);
+  c = max(c, ell(p, vec2(0.03, 0.45), vec2(0.085, 0.07), aa));
+  c = max(c, segCover(p, vec2(-0.20, 0.38), vec2(-0.33, 0.60), 0.045, aa));
+  c = max(c, ell(p, vec2(-0.39, 0.62), vec2(0.075, 0.035), aa));
+  c = max(c, segCover(p, vec2(-0.17 + sw, 0.28), vec2(-0.18 - sw, 0.0), 0.022, aa));
+  c = max(c, segCover(p, vec2(-0.10 - sw, 0.28), vec2(-0.11 + sw, 0.0), 0.022, aa));
+  c = max(c, segCover(p, vec2(0.11 - sw, 0.28), vec2(0.12 + sw, 0.0), 0.022, aa));
+  c = max(c, segCover(p, vec2(0.19 + sw, 0.28), vec2(0.20 - sw, 0.0), 0.022, aa));
+  return c;
+}
+// Three wise men on camels, walking left. y0 lifts them onto a boat's deck. Returns the colour and glow too.
+float caravan(vec2 uv, float y0, float aa, out vec3 rgb, out vec3 glow) {
+  float cov = 0.0;
+  rgb = vec3(0.0); glow = vec3(0.0);
+  float yy = (uv.y - y0) / (1.0 - y0);
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float cx = 0.2 + 0.3 * fi;
+    vec2 p = vec2((uv.x - cx) * 2.6, yy) * vec2(1.0, 1.0);
+    p.y = yy * 0.98;
+    float cm = camel(p, fi, aa * 2.6);
+    vec3 robe = i == 0 ? vec3(0.55, 0.06, 0.08) : (i == 1 ? vec3(0.08, 0.16, 0.55) : vec3(0.35, 0.12, 0.50));
+    float body = ell(p, vec2(0.02, 0.62), vec2(0.065, 0.11), aa * 2.6);
+    float head = ell(p, vec2(0.02, 0.77), vec2(0.04, 0.045), aa * 2.6);
+    float crown = cover(abs(p.x - 0.02) - 0.045, aa * 2.6) * step(0.805, p.y) * step(p.y, 0.855);
+    float gift = cover(max(abs(p.x + 0.07) - 0.035, abs(p.y - 0.64) - 0.035), aa * 2.6);
+    rgb = mix(rgb, vec3(0.22, 0.15, 0.08), cm);
+    rgb = mix(rgb, robe, body);
+    rgb = mix(rgb, vec3(0.55, 0.38, 0.26), head);
+    rgb = mix(rgb, vec3(0.95, 0.72, 0.2), max(crown, gift));
+    glow += vec3(0.5, 0.36, 0.1) * max(crown, gift);
+    cov = max(cov, max(max(cm, body), max(head, max(crown, gift))));
+  }
+  return cov;
 }
 float blob(vec2 uv, vec2 c, vec2 r, float seed, float aa) {
   float n = vn(uv * 7.0 + seed * 20.0) - 0.5;
@@ -316,6 +361,51 @@ void main() {
     a = clamp(a, 0.0, 1.0);
     col = uConifer * (0.7 + 0.5 * vn(uv * vec2(8.0, 14.0) + seed * 5.0));
     shadeLow = 0.4;
+  } else if (type >= 12 && type <= 14) {                  // the yard-cutout nativity (12), the wise men on camels (13), and on a boat (14): painted cutouts from data/xmas.png, floodlit once it is dark
+    vec4 tx;
+    if (type == 12) tx = texture(uXmas, vec2(uv.x * 0.5, (1.0 - uv.y) * 0.39355));
+    else if (type == 13) tx = texture(uXmas, vec2(uv.x * 0.9375, 0.39941 + (1.0 - uv.y) * 0.44141));
+    else {                                                // aboard: the procession lifted onto the deck, the hull over their feet
+      float ky = (uv.y - 0.06) / 0.94;
+      tx = ky >= 0.0 ? texture(uXmas, vec2(uv.x * 0.9375, 0.39941 + (1.0 - ky) * 0.44141)) : vec4(0.0);
+      if (uv.y < 0.2287) {
+        vec4 hl = texture(uXmas, vec2(uv.x * 0.9375, 0.84766 + (1.0 - uv.y / 0.2287) * 0.10742));
+        tx = vec4(mix(tx.rgb, hl.rgb, hl.a), tx.a + hl.a * (1.0 - tx.a));
+      }
+    }
+    col = tx.rgb * tx.rgb * (0.5 + 0.5 * tx.rgb);         // (sRGB paint to the linear-ish albedo the lighting expects)
+    a = tx.a;
+    emit += tx.rgb * 0.5 * uLights * tx.a;
+    shadeLow = 0.25;
+    if (type == 12) {                                     // the star above the roof (a real glow, in place of the model's flat one) and its beam down on the stable
+      vec2 sd = (uv - vec2(0.5, 0.915)) * vec2(1.271, 1.0);
+      float star = smoothstep(0.035, 0.014, length(sd)) + 0.6 * smoothstep(0.006, 0.0, min(abs(sd.x), abs(sd.y) * 0.6)) * smoothstep(0.11, 0.0, length(sd));
+      float beam = exp(-pow((uv.x - 0.5) * 7.0, 2.0)) * smoothstep(0.55, 0.9, uv.y) * 0.14 * step(uv.y, 0.9);
+      emit += vec3(1.0, 0.88, 0.5) * (star * 2.0 + beam);
+      a = clamp(max(a, max(star, beam)), 0.0, 1.0);
+    }
+  } else if (type == 15) {                                // the Christmas star over the sea, with a faint beam down to the water
+    vec2 sd = (uv - vec2(0.5, 0.92)) * vec2(0.5, 1.0);
+    float st = smoothstep(0.06, 0.02, length(sd)) + 0.7 * smoothstep(0.012, 0.0, min(abs(sd.x), abs(sd.y) * 0.5)) * smoothstep(0.25, 0.0, length(sd));
+    float halo = exp(-dot(sd, sd) / 0.004);
+    float beam = exp(-pow((uv.x - 0.5) * 9.0, 2.0)) * smoothstep(0.0, 0.9, uv.y) * 0.16 * step(uv.y, 0.9);
+    col = vec3(0.0);
+    emit += vec3(1.0, 0.88, 0.5) * (st * 2.2 + halo * 0.7 + beam);
+    a = clamp(max(max(st, halo * 0.7), beam), 0.0, 1.0);
+    shadeLow = 0.0;
+  } else if (type == 16) {                                // a sheep: a woolly cloud of a body, a dark face and legs
+    float face = seed < 0.5 ? 1.0 : -1.0;                 // which way it looks
+    vec2 p = vec2((uv.x - 0.5) * 1.3 * face, uv.y);
+    float wool = ell(p, vec2(-0.02, 0.45), vec2(0.30, 0.20), aa);
+    wool = max(wool, ell(p, vec2(-0.14, 0.58), vec2(0.15, 0.13), aa));
+    wool = max(wool, ell(p, vec2(0.08, 0.60), vec2(0.15, 0.12), aa));
+    float head = ell(p, vec2(0.33, 0.50), vec2(0.075, 0.09), aa) + ell(p, vec2(0.27, 0.61), vec2(0.05, 0.03), aa);
+    float legs = max(cover(max(abs(p.x + 0.17) - 0.018, abs(uv.y - 0.15) - 0.15), aa), max(cover(max(abs(p.x + 0.05) - 0.018, abs(uv.y - 0.15) - 0.15), aa), max(cover(max(abs(p.x - 0.1) - 0.018, abs(uv.y - 0.15) - 0.15), aa), cover(max(abs(p.x - 0.2) - 0.018, abs(uv.y - 0.15) - 0.15), aa))));
+    head = clamp(head, 0.0, 1.0);
+    col = mix(vec3(0.07, 0.06, 0.05), uv.y > 0.1 ? vec3(0.62, 0.58, 0.50) * (0.8 + 0.4 * vn(uv * 18.0 + seed * 9.0)) : vec3(0.1), wool);
+    col = mix(col, vec3(0.09, 0.07, 0.06), head);
+    a = clamp(max(max(wool, head), legs), 0.0, 1.0);
+    shadeLow = 0.45;
   } else if (type >= 10) {                                // Christmas tree (10) and its reflection (11), with twinkling lights
     float v = uv.y;
     float tier = fract((v - 0.10) * 3.2);
