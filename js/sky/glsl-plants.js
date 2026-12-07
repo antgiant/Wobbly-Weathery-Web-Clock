@@ -73,7 +73,14 @@ float flexOf(int t) {
 void main() {
   vec2 c = cornerOf(gl_VertexID);
   int type = int(aInst.w + 0.5);
-  vec3 base = vec3(aInst.x, -uEyeM + (type >= 10 ? uOcean * 0.10 * sin(uTime * 0.8 + 1.3) : 0.0), aInst.y);
+  vec2 wv = vec2(0.0);                                  // a sheep's slow wander (a loop of a few metres, at about a third of a metre a second) and which way it is going
+  vec2 wo = vec2(0.0);
+  if (type == 16) {
+    float ph = aSeed.x * 6.2832, sp = 0.05 + 0.04 * aSeed.y;
+    wo = 4.0 * vec2(sin(uTime * sp + ph), cos(uTime * sp * 0.8 + ph * 1.7));
+    wv = 4.0 * vec2(cos(uTime * sp + ph) * sp, -sin(uTime * sp * 0.8 + ph * 1.7) * sp * 0.8);
+  }
+  vec3 base = vec3(aInst.x + wo.x, -uEyeM + (type >= 10 ? uOcean * 0.10 * sin(uTime * 0.8 + 1.3) : 0.0), aInst.y + wo.y);
   float dist = max(length(base.xz), 0.5);
   vec3 dh = vec3(base.x, 0.0, base.z) / dist;
   vec3 right = vec3(dh.z, 0.0, -dh.x);                  // billboards turn about the vertical axis only
@@ -95,7 +102,7 @@ void main() {
   float halfW = 0.5 * w + amp * h;
   if (zmin < 2.0 || abs(cb.x / (cb.z * uTan.x)) - halfW / (cb.z * uTan.x) > 1.0) { gl_Position = vec4(3.0, 3.0, 3.0, 1.0); vUv = vec2(0.0); return; }
 
-  vec3 P = base + right * ((c.x - 0.5) * w + lean) + vec3(0.0, c.y * h - abs(lean) * 0.18 * c.y, 0.0);
+  vec3 P = base + right * ((c.x - 0.5) * w + lean) + vec3(0.0, c.y * h - abs(lean) * 0.18 * c.y + (type == 16 ? 0.03 * h * abs(sin(uTime * 3.0 + aSeed.x * 40.0)) : 0.0), 0.0);
   if (type == 11) P.y = base.y - c.y * h * 0.85;          // reflection: the same sprite hanging below the water line
   vec3 cam = transpose(uCam) * P;
   cam.z = max(cam.z, 0.5);
@@ -103,7 +110,7 @@ void main() {
   gl_Position = vec4(ndc, 0.0, 1.0);
 
   vAA = 0.9 * max(cam.z * uTan.x / max(w, 1e-3) * 2.0 / uResPx.x, cam.z * uTan.y / max(h, 1e-3) * 2.0 / uResPx.y);   // 0.9 / the sprite's size in px (what fwidth gives)
-  vUv = c;
+  vUv = (type == 16 && dot(wv, vec2(right.x, right.z)) < 0.0) ? vec2(1.0 - c.x, c.y) : c;      // a sheep looks the way it walks
   vInst = aInst;
   vSeed = aSeed;
 
@@ -319,7 +326,7 @@ void main() {
     col = mix(uLeaf, uGrass, 0.4 + 0.4 * vari) * (0.75 + 0.5 * vn(uv * 9.0 + seed * 7.0));
     shadeLow = 0.5;
   } else if (type == 2 || type == 8 || type == 9) {       // broadleaf / palm / acacia
-    float trunk = step(abs(uv.x - 0.5 - (type == 8 ? 0.06 * (uv.y - 0.3) : 0.0)), type == 8 ? 0.028 : (type == 9 ? 0.03 : 0.04)) * step(uv.y, type == 9 ? 0.72 : 0.5);
+    float trunk = step(abs(uv.x - 0.5 - (type == 8 ? 0.06 * (uv.y - 0.3) : 0.0)), type == 8 ? 0.028 : (type == 9 ? 0.03 : 0.04)) * step(uv.y, type == 9 ? 0.72 : (type == 8 ? 0.82 : 0.5));   // (a palm's trunk runs right up into its fronds)
     float crown = 0.0;
     vec3 leaf = mix(uLeaf, uGrass, 0.25 * vari);
     float twigs = 0.0;
@@ -329,7 +336,9 @@ void main() {
       leaf *= 0.7 + 0.6 * vn(uv * 11.0 + seed * 9.0);
       if (uLeafCover < 0.98) {                              // a season without full leaf: the crown thins to holes, and bare twigs show where it was
         float env = crown;
-        crown *= step(1.0 - uLeafCover * 1.02, vn(uv * 17.0 + seed * 7.0));
+        float rim = length((uv - vec2(0.5, 0.66)) / vec2(0.46, 0.40));                  // 0 in the middle of the crown, 1 at its edge
+        float score = 0.55 * (0.65 * vn(uv * 9.0 + seed * 7.0) + 0.35 * vn(uv * 21.0 + seed * 3.0)) + 0.45 * (1.0 - rim) + 0.15 * (uv.y - 0.5);
+        crown *= smoothstep(1.0 - uLeafCover, 1.0 - uLeafCover + 0.05, score);          // leaves go from the rim and the underside first, in clumps (not pinholes)
         twigs = bareBranches(uv, seed, aa) * (1.0 - smoothstep(0.55, 0.95, uLeafCover));
       }
     } else if (type == 9) {
@@ -394,7 +403,7 @@ void main() {
     a = clamp(max(max(st, halo * 0.7), beam), 0.0, 1.0);
     shadeLow = 0.0;
   } else if (type == 16) {                                // a sheep: a woolly cloud of a body, a dark face and legs
-    float face = seed < 0.5 ? 1.0 : -1.0;                 // which way it looks
+    float face = 1.0;                                     // it looks right (the vertex shader mirrors it to the way it walks)
     vec2 p = vec2((uv.x - 0.5) * 1.3 * face, uv.y);
     float wool = ell(p, vec2(-0.02, 0.45), vec2(0.30, 0.20), aa);
     wool = max(wool, ell(p, vec2(-0.14, 0.58), vec2(0.15, 0.13), aa));

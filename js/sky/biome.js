@@ -170,7 +170,7 @@ export function paletteFor(biome, season, snowCover = 0, sat = null, fol = null)
   let g1, g2, gr = grass, lf = biome.tropical ? [0.05, 0.16, 0.05] : biome.mediterranean ? [0.07, 0.11, 0.05] : (biome.region === 'oceania' && biome.kind !== 'desert') ? [0.07, 0.13, 0.08] : leaf;      // olive green, and the grey-green of eucalyptus
   if (fol && !biome.tropical && !biome.evergreen) {                                                       // the leaves by the day, not the season: new green, full green, turning, bare
     const summer = [0.06, 0.14, 0.04], young = [0.12, 0.24, 0.06], turned = [0.35, 0.16, 0.04], bare = [0.13, 0.10, 0.07];
-    lf = mix(mix(mix(summer, young, fol.fresh), turned, fol.autumn), bare, 1 - fol.cover);
+    lf = mix(mix(mix(summer, young, fol.fresh), turned, fol.autumn), bare, 1 - smoothstep(fol.cover, 0, 0.25));      // the leaves that are left keep their colour: only a nearly bare tree is the colour of bark
   }
   const dry = [0.30, 0.26, 0.12], conifer = [0.03, 0.09, 0.05];
   const rock = k === 'desert' ? [0.36, 0.27, 0.20] : [0.28, 0.26, 0.24];
