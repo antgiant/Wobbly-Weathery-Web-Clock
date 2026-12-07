@@ -73,7 +73,14 @@ float flexOf(int t) {
 void main() {
   vec2 c = cornerOf(gl_VertexID);
   int type = int(aInst.w + 0.5);
-  vec3 base = vec3(aInst.x, -uEyeM + (type >= 10 ? uOcean * 0.10 * sin(uTime * 0.8 + 1.3) : 0.0), aInst.y);
+  vec2 wv = vec2(0.0);                                  // a sheep's slow wander (a loop of a few metres, at about a third of a metre a second) and which way it is going
+  vec2 wo = vec2(0.0);
+  if (type == 16) {
+    float ph = aSeed.x * 6.2832, sp = 0.05 + 0.04 * aSeed.y;
+    wo = 4.0 * vec2(sin(uTime * sp + ph), cos(uTime * sp * 0.8 + ph * 1.7));
+    wv = 4.0 * vec2(cos(uTime * sp + ph) * sp, -sin(uTime * sp * 0.8 + ph * 1.7) * sp * 0.8);
+  }
+  vec3 base = vec3(aInst.x + wo.x, -uEyeM + (type >= 10 ? uOcean * 0.10 * sin(uTime * 0.8 + 1.3) : 0.0), aInst.y + wo.y);
   float dist = max(length(base.xz), 0.5);
   vec3 dh = vec3(base.x, 0.0, base.z) / dist;
   vec3 right = vec3(dh.z, 0.0, -dh.x);                  // billboards turn about the vertical axis only
@@ -95,7 +102,7 @@ void main() {
   float halfW = 0.5 * w + amp * h;
   if (zmin < 2.0 || abs(cb.x / (cb.z * uTan.x)) - halfW / (cb.z * uTan.x) > 1.0) { gl_Position = vec4(3.0, 3.0, 3.0, 1.0); vUv = vec2(0.0); return; }
 
-  vec3 P = base + right * ((c.x - 0.5) * w + lean) + vec3(0.0, c.y * h - abs(lean) * 0.18 * c.y, 0.0);
+  vec3 P = base + right * ((c.x - 0.5) * w + lean) + vec3(0.0, c.y * h - abs(lean) * 0.18 * c.y + (type == 16 ? 0.03 * h * abs(sin(uTime * 3.0 + aSeed.x * 40.0)) : 0.0), 0.0);
   if (type == 11) P.y = base.y - c.y * h * 0.85;          // reflection: the same sprite hanging below the water line
   vec3 cam = transpose(uCam) * P;
   cam.z = max(cam.z, 0.5);
@@ -103,7 +110,7 @@ void main() {
   gl_Position = vec4(ndc, 0.0, 1.0);
 
   vAA = 0.9 * max(cam.z * uTan.x / max(w, 1e-3) * 2.0 / uResPx.x, cam.z * uTan.y / max(h, 1e-3) * 2.0 / uResPx.y);   // 0.9 / the sprite's size in px (what fwidth gives)
-  vUv = c;
+  vUv = (type == 16 && dot(wv, vec2(right.x, right.z)) < 0.0) ? vec2(1.0 - c.x, c.y) : c;      // a sheep looks the way it walks
   vInst = aInst;
   vSeed = aSeed;
 
@@ -198,43 +205,23 @@ float bareBranches(vec2 uv, float seed, float aa) {
   return r;
 }
 float ell(vec2 p, vec2 c, vec2 r, float aa) { return cover(length((p - c) / r) - 1.0, aa); }
-// A camel (head to the left) in the sprite's own height units, p measured from its feet. Returns the coverage; the robe colours are set below.
-float camel(vec2 p, float k, float aa) {
-  float sw = 0.012 * sin(uTime * 1.3 + k * 2.0);
-  float c = ell(p, vec2(0.0, 0.34), vec2(0.27, 0.10), aa);
-  c = max(c, ell(p, vec2(0.03, 0.45), vec2(0.085, 0.07), aa));
-  c = max(c, segCover(p, vec2(-0.20, 0.38), vec2(-0.33, 0.60), 0.045, aa));
-  c = max(c, ell(p, vec2(-0.39, 0.62), vec2(0.075, 0.035), aa));
-  c = max(c, segCover(p, vec2(-0.17 + sw, 0.28), vec2(-0.18 - sw, 0.0), 0.022, aa));
-  c = max(c, segCover(p, vec2(-0.10 - sw, 0.28), vec2(-0.11 + sw, 0.0), 0.022, aa));
-  c = max(c, segCover(p, vec2(0.11 - sw, 0.28), vec2(0.12 + sw, 0.0), 0.022, aa));
-  c = max(c, segCover(p, vec2(0.19 + sw, 0.28), vec2(0.20 - sw, 0.0), 0.022, aa));
-  return c;
-}
-// Three wise men on camels, walking left. y0 lifts them onto a boat's deck. Returns the colour and glow too.
-float caravan(vec2 uv, float y0, float aa, out vec3 rgb, out vec3 glow) {
-  float cov = 0.0;
-  rgb = vec3(0.0); glow = vec3(0.0);
-  float yy = (uv.y - y0) / (1.0 - y0);
-  for (int i = 0; i < 3; i++) {
-    float fi = float(i);
-    float cx = 0.2 + 0.3 * fi;
-    vec2 p = vec2((uv.x - cx) * 2.6, yy) * vec2(1.0, 1.0);
-    p.y = yy * 0.98;
-    float cm = camel(p, fi, aa * 2.6);
-    vec3 robe = i == 0 ? vec3(0.55, 0.06, 0.08) : (i == 1 ? vec3(0.08, 0.16, 0.55) : vec3(0.35, 0.12, 0.50));
-    float body = ell(p, vec2(0.02, 0.62), vec2(0.065, 0.11), aa * 2.6);
-    float head = ell(p, vec2(0.02, 0.77), vec2(0.04, 0.045), aa * 2.6);
-    float crown = cover(abs(p.x - 0.02) - 0.045, aa * 2.6) * step(0.805, p.y) * step(p.y, 0.855);
-    float gift = cover(max(abs(p.x + 0.07) - 0.035, abs(p.y - 0.64) - 0.035), aa * 2.6);
-    rgb = mix(rgb, vec3(0.22, 0.15, 0.08), cm);
-    rgb = mix(rgb, robe, body);
-    rgb = mix(rgb, vec3(0.55, 0.38, 0.26), head);
-    rgb = mix(rgb, vec3(0.95, 0.72, 0.2), max(crown, gift));
-    glow += vec3(0.5, 0.36, 0.1) * max(crown, gift);
-    cov = max(cov, max(max(cm, body), max(head, max(crown, gift))));
+// The leaves a thinning tree has left: clumps (puffs on a jittered grid, each there or not by the tree's leaf cover lc, and smaller as it thins), so what is left is separate puffs of
+// leaf with the branches between them, not a crown full of pinholes. At full leaf the puffs meet and the caller uses the whole crown.
+float leafClumps(vec2 uv, float seed, float lc, float aa) {
+  float R = (0.07 + 0.2 * lc * lc) * 5.0;
+  vec2 g = uv * 5.0 + seed * 3.0;
+  vec2 ci = floor(g);
+  float rag = 0.25 * (vn(uv * 13.0 + seed) - 0.5);
+  float m = 0.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 c = ci + vec2(float(i), float(j));
+      vec2 h = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453);
+      float d = length(g - (c + 0.2 + 0.6 * h)) - R * (0.7 + 0.6 * h.y) + rag;
+      m = max(m, step(h.x, 0.15 + 0.95 * lc) * cover(d, aa * 12.0));
+    }
   }
-  return cov;
+  return m;
 }
 float blob(vec2 uv, vec2 c, vec2 r, float seed, float aa) {
   float n = vn(uv * 7.0 + seed * 20.0) - 0.5;
@@ -319,7 +306,7 @@ void main() {
     col = mix(uLeaf, uGrass, 0.4 + 0.4 * vari) * (0.75 + 0.5 * vn(uv * 9.0 + seed * 7.0));
     shadeLow = 0.5;
   } else if (type == 2 || type == 8 || type == 9) {       // broadleaf / palm / acacia
-    float trunk = step(abs(uv.x - 0.5 - (type == 8 ? 0.06 * (uv.y - 0.3) : 0.0)), type == 8 ? 0.028 : (type == 9 ? 0.03 : 0.04)) * step(uv.y, type == 9 ? 0.72 : 0.5);
+    float trunk = step(abs(uv.x - 0.5 - (type == 8 ? 0.06 * (uv.y - 0.3) : 0.0)), type == 8 ? 0.028 : (type == 9 ? 0.03 : 0.04)) * step(uv.y, type == 9 ? 0.72 : (type == 8 ? 0.82 : 0.5));   // (a palm's trunk runs right up into its fronds)
     float crown = 0.0;
     vec3 leaf = mix(uLeaf, uGrass, 0.25 * vari);
     float twigs = 0.0;
@@ -327,10 +314,9 @@ void main() {
       crown = max(blob(uv, vec2(0.5, 0.68), vec2(0.34, 0.30), seed, aa),
               max(blob(uv, vec2(0.33, 0.58), vec2(0.22, 0.2), seed + 2.0, aa), blob(uv, vec2(0.67, 0.6), vec2(0.22, 0.2), seed + 5.0, aa)));
       leaf *= 0.7 + 0.6 * vn(uv * 11.0 + seed * 9.0);
-      if (uLeafCover < 0.98) {                              // a season without full leaf: the crown thins to holes, and bare twigs show where it was
-        float env = crown;
-        crown *= step(1.0 - uLeafCover * 1.02, vn(uv * 17.0 + seed * 7.0));
-        twigs = bareBranches(uv, seed, aa) * (1.0 - smoothstep(0.55, 0.95, uLeafCover));
+      if (uLeafCover < 0.98) {                              // a season without full leaf: clumps of leaf along the branches, the bare twigs showing between them
+        twigs = bareBranches(uv, seed, aa);
+        crown *= max(leafClumps(uv, seed, uLeafCover, aa), smoothstep(0.82, 0.98, uLeafCover));
       }
     } else if (type == 9) {
       crown = max(blob(uv, vec2(0.5, 0.82), vec2(0.5, 0.11), seed, aa), blob(uv, vec2(0.3, 0.74), vec2(0.26, 0.07), seed + 4.0, aa));
@@ -394,7 +380,7 @@ void main() {
     a = clamp(max(max(st, halo * 0.7), beam), 0.0, 1.0);
     shadeLow = 0.0;
   } else if (type == 16) {                                // a sheep: a woolly cloud of a body, a dark face and legs
-    float face = seed < 0.5 ? 1.0 : -1.0;                 // which way it looks
+    float face = 1.0;                                     // it looks right (the vertex shader mirrors it to the way it walks)
     vec2 p = vec2((uv.x - 0.5) * 1.3 * face, uv.y);
     float wool = ell(p, vec2(-0.02, 0.45), vec2(0.30, 0.20), aa);
     wool = max(wool, ell(p, vec2(-0.14, 0.58), vec2(0.15, 0.13), aa));
