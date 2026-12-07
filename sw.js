@@ -13,7 +13,7 @@ const opened = () => (opened.p || (opened.p = caches.open(CACHE)));     // one h
 const PRECACHE = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest', 'js/version.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
-  'data/stars.bin', 'data/milkyway.png', 'data/moon.jpg',
+  'data/stars.bin', 'data/milkyway.png', 'data/moon.jpg', 'data/xmas.png',
   'schema/settings.js', 'schema/presets.js',
   'js/vendor/astronomy.browser.min.js',
   'js/index.js', 'js/clock.js', 'js/clocklayout.js', 'js/config.js', 'js/easing.js', 'js/install.js', 'js/offline.js', 'js/location.js', 'js/season.js', 'js/countdown.js', 'js/settings_gear.js', 'js/simtime.js', 'js/share.js', 'js/timezone.js', 'js/qr.js', 'js/cities.js', 'js/quiet.js', 'js/units.js', 'js/wakelock.js', 'js/wind.js',

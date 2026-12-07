@@ -292,6 +292,7 @@ export class SkyEngine {
     };
     this.texMilky = mk(gl.REPEAT);
     this.texMoon = mk(gl.CLAMP_TO_EDGE);
+    this.texXmas = mk(gl.CLAMP_TO_EDGE);                       // data/xmas.png: the yard-cutout nativity and the wise men (tools/bake-xmas.py)
 
     this.texSkyline = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.texSkyline);
@@ -390,6 +391,14 @@ export class SkyEngine {
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
         this.assets.milky = true;
+      }),
+      img('data/xmas.png').then(im => {
+        gl.bindTexture(gl.TEXTURE_2D, this.texXmas);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+        gl.generateMipmap(gl.TEXTURE_2D);                    // (1024 x 1024: a power of two, so a small GPU can mip it too)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        this.assets.xmas = true;
       }),
       img('data/moon.jpg').then(im => {
         gl.bindTexture(gl.TEXTURE_2D, this.texMoon);
@@ -1592,6 +1601,7 @@ export class SkyEngine {
     if (treeOn) {                                   // the tree last, it is nearer than most plants; on the sea its reflection goes with it
       gl.bindVertexArray(this.vaoTree);
       this._drawSprites(s.landscape.ocean ? 2 : 1);
+      this._1i('uXmas', 11); this._bind(11, this.texXmas);
       gl.bindVertexArray(s.landscape.ocean ? this.vaoSceneSea : this.vaoSceneLand);
       this._drawSprites(s.landscape.ocean ? this._sceneSeaN : this._sceneLandN);
     }
