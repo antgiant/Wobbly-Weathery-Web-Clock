@@ -53,8 +53,8 @@ float aspectOf(int t) {
   if (t == 7) return 1.5;
   if (t == 8) return 1.0;
   if (t == 12) return 1.271;                            // nativity (512 x 403 of data/xmas.png)
-  if (t == 13) return 2.597;                            // wise men on camels (800 x 308)
-  if (t == 14) return 2.658;                            // ... on a boat (800 x 301)
+  if (t == 13) return 2.124;                            // wise men on camels (960 x 452)
+  if (t == 14) return 1.996;                            // ... on a boat (the same, lifted by 0.06 of the height, its feet inside a hull 0.23 high)
   if (t == 15) return 0.5;                              // the Christmas star over the sea
   if (t == 16) return 1.3;                              // a sheep
   if (t >= 10) return 0.62;                             // Christmas tree
@@ -362,9 +362,17 @@ void main() {
     col = uConifer * (0.7 + 0.5 * vn(uv * vec2(8.0, 14.0) + seed * 5.0));
     shadeLow = 0.4;
   } else if (type >= 12 && type <= 14) {                  // the yard-cutout nativity (12), the wise men on camels (13), and on a boat (14): painted cutouts from data/xmas.png, floodlit once it is dark
-    vec2 tc = type == 12 ? vec2(uv.x * 0.5, (1.0 - uv.y) * 0.39355)
-            : (type == 13 ? vec2(uv.x * 0.78125, 0.39941 + (1.0 - uv.y) * 0.30078) : vec2(uv.x * 0.78125, 0.70605 + (1.0 - uv.y) * 0.29395));
-    vec4 tx = texture(uXmas, tc);
+    vec4 tx;
+    if (type == 12) tx = texture(uXmas, vec2(uv.x * 0.5, (1.0 - uv.y) * 0.39355));
+    else if (type == 13) tx = texture(uXmas, vec2(uv.x * 0.9375, 0.39941 + (1.0 - uv.y) * 0.44141));
+    else {                                                // aboard: the procession lifted onto the deck, the hull over their feet
+      float ky = (uv.y - 0.06) / 0.94;
+      tx = ky >= 0.0 ? texture(uXmas, vec2(uv.x * 0.9375, 0.39941 + (1.0 - ky) * 0.44141)) : vec4(0.0);
+      if (uv.y < 0.2287) {
+        vec4 hl = texture(uXmas, vec2(uv.x * 0.9375, 0.84766 + (1.0 - uv.y / 0.2287) * 0.10742));
+        tx = vec4(mix(tx.rgb, hl.rgb, hl.a), tx.a + hl.a * (1.0 - tx.a));
+      }
+    }
     col = tx.rgb * tx.rgb * (0.5 + 0.5 * tx.rgb);         // (sRGB paint to the linear-ish albedo the lighting expects)
     a = tx.a;
     emit += tx.rgb * 0.5 * uLights * tx.a;

@@ -1547,7 +1547,7 @@ export class SkyEngine {
     const [x, z] = at(t.az, t.dist);
     put(this.treeBuf, [[x, z, t.h, 10, 0.37, 0.5], [x, z, t.h, 11, 0.37, 0.5]]);
     const B = t.scene ? t.scene.az : t.az + 90;
-    const land = [[...at(B, 26), 9, 12, 0.5, 0.5], [...at(B + 90, 24), 6.5, 13, 0.5, 0.5]];
+    const land = [[...at(B, 26), 9, 12, 0.5, 0.5], [...at(B + 90, 24), 6.2, 13, 0.5, 0.5]];
     for (let i = 0; i < 8; i++) {                                       // sheep scattered about behind the viewer
       const r = (k) => { const v = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
       land.push([...at(B + 180 + (r(1) - 0.5) * 80, 12 + r(2) * 22), 1.3 + 0.3 * r(3), 16, r(4), r(5)]);
@@ -1555,7 +1555,7 @@ export class SkyEngine {
     land.sort((a, b) => Math.hypot(b[0], b[1]) - Math.hypot(a[0], a[1]));       // far to near, as the plants are
     this._sceneLandN = land.length;
     put(this.sceneLandBuf, land);
-    const sea = [[...at(B, 60), 24, 15, 0.5, 0.5], [...at(B + 90, 24), 6.8, 14, 0.5, 0.5]];
+    const sea = [[...at(B, 60), 24, 15, 0.5, 0.5], [...at(B + 90, 24), 7.4, 14, 0.5, 0.5]];
     this._sceneSeaN = sea.length;
     put(this.sceneSeaBuf, sea);
     this.dirty = true;
