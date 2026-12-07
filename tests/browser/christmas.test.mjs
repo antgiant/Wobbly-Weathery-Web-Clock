@@ -22,6 +22,17 @@ export async function run(t) {
     await h.close();
   }
 
+  // the rest of the scene stands a quarter turn apart round the viewer, the nativity towards Bethlehem
+  const scn = (page) => page.evaluate(() => { const e = window.__sky, t = e.s.tree; return { treeAz: Math.round(t.az), sceneAz: Math.round(t.scene.az), land: e._sceneLandN, sea: e._sceneSeaN }; });
+  const nl = await t.open({ query: 't=2026-12-10T17:00:00Z&speed=0' });
+  const sl = await scn(nl.page);
+  t.check('New York: the nativity faces Bethlehem (about 54 degrees), the tree a quarter turn the other way, a nativity + wise men + eight sheep on land', sl.sceneAz >= 52 && sl.sceneAz <= 56 && ((sl.sceneAz - sl.treeAz + 360) % 360) === 90 && sl.land === 10, JSON.stringify(sl));
+  await nl.close();
+  const ns = await t.open({ query: 't=2026-12-10T17:00:00Z&speed=0&landscape=ocean' });
+  const ssn = await scn(ns.page);
+  t.check('at sea the same bearings carry a star and a boat of wise men (two sprites), no sheep', ssn.sea === 2 && ssn.sceneAz === sl.sceneAz, JSON.stringify(ssn));
+  await ns.close();
+
   // the user's own choice always wins
   let h = await t.open({ query: 't=2026-12-10T17:00:00Z&speed=0', conf: { clockStyle: 'solid' } });
   let s = await state(h.page);

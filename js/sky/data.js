@@ -11,7 +11,7 @@ import Virgo from '../virgo/virgo.js';
 import { fetchBiome, fallbackBiome, seasonFromClimate, paletteFor, foliage } from './biome.js';
 import { generatePlants } from './plants.js';
 import { estimateBortle, fetchPlaces } from './lightpollution.js';
-import { isChristmasSeason } from '../season.js';
+import { isChristmasSeason, bethlehemBearing } from '../season.js';
 import { engine, glass, state, ov, num, DEFAULT_LAT, defaultLon, lsGet, lsSet, coarse, ymd, histActive, setStatus, cachedFetch, agoText } from './core.js';
 
 export function bortleFromSettings() {
@@ -176,7 +176,9 @@ export function applyTree() {
   if (!engine) return;
   const on = ov.xmas != null ? ov.xmas === '1' : (conf.holidayTree !== false && isChristmasSeason(now(), conf.timeZone));
   const lat = num(ov.lat ?? conf.location_latitude, DEFAULT_LAT);
-  engine.setTree({ on, az: (lat >= 0 ? 180 : 0) + (lat >= 0 ? 24 : -24), dist: 30, h: 10 });
+  const lon = num(ov.lon ?? conf.location_longitude, defaultLon());
+  const B = bethlehemBearing(lat, lon);                                       // the nativity faces Bethlehem, the wise men a quarter turn clockwise, the tree a quarter turn the other way
+  engine.setTree({ on, az: B - 90, dist: 30, h: 10, scene: { az: B } });
 }
 
 // ---- snow piles up while it snows and melts after: the ground, the plants and the caps on the digits follow (js/sky/accumulate.js) ----

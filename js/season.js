@@ -35,3 +35,11 @@ export function christmasLightsLevel(sunAltDeg, cloudDark = 0) {
   const t = Math.min(1, Math.max(0, (1 - alt) / 4));
   return t * t * (3 - 2 * t);
 }
+
+/** The compass bearing (degrees from north, clockwise) of Bethlehem from a place: the start of the great circle there. */
+export function bethlehemBearing(lat, lon) {
+  const R = Math.PI / 180, bl = 31.7054 * R, bo = 35.2024 * R, a = lat * R, dl = bo - lon * R;
+  const y = Math.sin(dl) * Math.cos(bl), x = Math.cos(a) * Math.sin(bl) - Math.sin(a) * Math.cos(bl) * Math.cos(dl);
+  if (Math.abs(x) < 1e-12 && Math.abs(y) < 1e-12) return 0;
+  return (Math.atan2(y, x) / R + 360) % 360;
+}
