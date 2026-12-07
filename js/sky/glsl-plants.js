@@ -136,7 +136,9 @@ in vec2 vSunSide;
 in float vFog, vExpo;
 uniform vec3 uLeaf, uConifer, uGrass, uDry, uRock;
 uniform float uSnowCover, uWet, uTime, uOcean, uRime, uLeafCover, uSand, uLights;
+#ifdef XMAS_SCENE
 uniform sampler2D uXmas;                                // the yard-cutout nativity and wise men (tools/bake-xmas.py)
+#endif
 out vec4 oColor;
 
 float hh(float a, float b) { return fract(sin(a * 127.1 + b * 311.7) * 43758.5453); }
@@ -210,15 +212,15 @@ float ell(vec2 p, vec2 c, vec2 r, float aa) { return cover(length((p - c) / r) -
 float leafClumps(vec2 uv, float seed, float lc, float aa) {
   float R = (0.07 + 0.2 * lc * lc) * 5.0;
   vec2 g = uv * 5.0 + seed * 3.0;
-  vec2 ci = floor(g);
+  vec2 ci = floor(g), near = vec2(fract(g.x) < 0.5 ? -1.0 : 0.0, fract(g.y) < 0.5 ? -1.0 : 0.0);      // the four cells round this point
   float rag = 0.25 * (vn(uv * 13.0 + seed) - 0.5);
   float m = 0.0;
-  for (int j = -1; j <= 1; j++) {
-    for (int i = -1; i <= 1; i++) {
-      vec2 c = ci + vec2(float(i), float(j));
+  for (int j = 0; j < 2; j++) {
+    for (int i = 0; i < 2; i++) {
+      vec2 c = ci + near + vec2(float(i), float(j));
       vec2 h = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453);
       float d = length(g - (c + 0.2 + 0.6 * h)) - R * (0.7 + 0.6 * h.y) + rag;
-      m = max(m, step(h.x, 0.15 + 0.95 * lc) * cover(d, aa * 12.0));
+      m = max(m, step(h.x, 1.1 * lc) * cover(d, aa * 12.0));
     }
   }
   return m;
@@ -286,68 +288,8 @@ void main() {
   vec3 col = uGrass;
   float shadeLow = 0.0;                                  // 1 = ambient-occluded at the base
 
-  if (type == 0 || type == 5 || type == 6) {
-    a = tuft(uv, seed * 31.0, aa, type == 5 ? 4 : 7, type == 5 ? 0.08 : 0.055);
-    col = type == 5 ? uDry : mix(uGrass, uDry, vari * 0.35);
-    shadeLow = 0.45;
-    if (type == 6) {                                      // meadow flowers on a few stems
-      for (int k = 0; k < 3; k++) {
-        float fk = float(k);
-        float bx = 0.2 + 0.6 * hh(seed * 31.0, fk * 3.0 + 1.0);
-        float fy = 0.62 + 0.3 * hh(seed * 31.0, fk * 3.0 + 2.0);
-        float f = cover(length((uv - vec2(bx, fy)) * vec2(1.0, 1.0)) - 0.065, aa * 1.5);
-        vec3 fc = hh(seed, fk) < 0.5 ? vec3(0.95, 0.9, 0.35) : (hh(seed, fk) < 0.75 ? vec3(0.95, 0.95, 0.95) : vec3(0.85, 0.35, 0.65));
-        col = mix(col, fc, f);
-        a = max(a, f);
-      }
-    }
-  } else if (type == 1) {                                 // shrub
-    a = max(blob(uv, vec2(0.5, 0.4), vec2(0.5, 0.38), seed, aa), blob(uv, vec2(0.28, 0.3), vec2(0.28, 0.26), seed + 3.0, aa));
-    col = mix(uLeaf, uGrass, 0.4 + 0.4 * vari) * (0.75 + 0.5 * vn(uv * 9.0 + seed * 7.0));
-    shadeLow = 0.5;
-  } else if (type == 2 || type == 8 || type == 9) {       // broadleaf / palm / acacia
-    float trunk = step(abs(uv.x - 0.5 - (type == 8 ? 0.06 * (uv.y - 0.3) : 0.0)), type == 8 ? 0.028 : (type == 9 ? 0.03 : 0.04)) * step(uv.y, type == 9 ? 0.72 : (type == 8 ? 0.82 : 0.5));   // (a palm's trunk runs right up into its fronds)
-    float crown = 0.0;
-    vec3 leaf = mix(uLeaf, uGrass, 0.25 * vari);
-    float twigs = 0.0;
-    if (type == 2) {
-      crown = max(blob(uv, vec2(0.5, 0.68), vec2(0.34, 0.30), seed, aa),
-              max(blob(uv, vec2(0.33, 0.58), vec2(0.22, 0.2), seed + 2.0, aa), blob(uv, vec2(0.67, 0.6), vec2(0.22, 0.2), seed + 5.0, aa)));
-      leaf *= 0.7 + 0.6 * vn(uv * 11.0 + seed * 9.0);
-      if (uLeafCover < 0.98) {                              // a season without full leaf: clumps of leaf along the branches, the bare twigs showing between them
-        twigs = bareBranches(uv, seed, aa);
-        crown *= max(leafClumps(uv, seed, uLeafCover, aa), smoothstep(0.82, 0.98, uLeafCover));
-      }
-    } else if (type == 9) {
-      crown = max(blob(uv, vec2(0.5, 0.82), vec2(0.5, 0.11), seed, aa), blob(uv, vec2(0.3, 0.74), vec2(0.26, 0.07), seed + 4.0, aa));
-      leaf *= 0.8 + 0.4 * vn(uv * 12.0 + seed * 9.0);
-    } else {                                              // palm: drooping fronds out of the crown
-      vec2 q = uv - vec2(0.53, 0.80);
-      for (int k = 0; k < 6; k++) {
-        float fk = float(k);
-        float sd = (fk - 2.0 * floor(fk * 0.5) < 0.5) ? 1.0 : -1.0;
-        float s = q.x * sd / (0.30 + 0.16 * hh(seed, fk));
-        float rise = 0.20 + 0.16 * hh(seed, fk + 5.0);
-        float droop = 0.30 + 0.35 * hh(seed, fk + 9.0);
-        if (s > 0.0 && s < 1.0) {
-          float yc = rise * s - droop * s * s;
-          crown = max(crown, cover(abs(q.y - yc) - 0.030 * (1.0 - 0.6 * s), aa * 2.0));
-        }
-      }
-      crown = max(crown, cover(abs(q.x) - 0.02, aa) * step(0.0, q.y) * step(q.y, 0.1));
-      leaf = mix(uLeaf, vec3(0.2, 0.5, 0.15), 0.5);
-    }
-    a = max(max(crown, trunk), twigs);
-    col = crown > 0.0 ? leaf : vec3(0.20, 0.14, 0.09);
-    shadeLow = 0.35;
-  } else if (type == 3) {                                 // conifer: ragged stacked cones
-    float v = uv.y;
-    float wdt = 0.40 * (1.0 - (v - 0.08) / 0.92) * (1.0 + 0.22 * sin(v * 34.0 + seed * 6.0));
-    a = step(0.08, v) * cover(abs(uv.x - 0.5) - wdt, aa * 2.0) + step(abs(uv.x - 0.5), 0.025) * step(v, 0.1);
-    a = clamp(a, 0.0, 1.0);
-    col = uConifer * (0.7 + 0.5 * vn(uv * vec2(8.0, 14.0) + seed * 5.0));
-    shadeLow = 0.4;
-  } else if (type >= 12 && type <= 14) {                  // the yard-cutout nativity (12), the wise men on camels (13), and on a boat (14): painted cutouts from data/xmas.png, floodlit once it is dark
+#ifdef XMAS_SCENE
+  if (type >= 12 && type <= 14) {                  // the yard-cutout nativity (12), the wise men on camels (13), and on a boat (14): painted cutouts from data/xmas.png, floodlit once it is dark
     vec4 tx;
     if (type == 12) tx = texture(uXmas, vec2(uv.x * 0.5, (1.0 - uv.y) * 0.39355));
     else if (type == 13) tx = texture(uXmas, vec2(uv.x * 0.9375, 0.39941 + (1.0 - uv.y) * 0.44141));
@@ -392,6 +334,69 @@ void main() {
     col = mix(col, vec3(0.09, 0.07, 0.06), head);
     a = clamp(max(max(wool, head), legs), 0.0, 1.0);
     shadeLow = 0.45;
+  }
+#else
+  if (type == 0 || type == 5 || type == 6) {
+    a = tuft(uv, seed * 31.0, aa, type == 5 ? 4 : 7, type == 5 ? 0.08 : 0.055);
+    col = type == 5 ? uDry : mix(uGrass, uDry, vari * 0.35);
+    shadeLow = 0.45;
+    if (type == 6) {                                      // meadow flowers on a few stems
+      for (int k = 0; k < 3; k++) {
+        float fk = float(k);
+        float bx = 0.2 + 0.6 * hh(seed * 31.0, fk * 3.0 + 1.0);
+        float fy = 0.62 + 0.3 * hh(seed * 31.0, fk * 3.0 + 2.0);
+        float f = cover(length((uv - vec2(bx, fy)) * vec2(1.0, 1.0)) - 0.065, aa * 1.5);
+        vec3 fc = hh(seed, fk) < 0.5 ? vec3(0.95, 0.9, 0.35) : (hh(seed, fk) < 0.75 ? vec3(0.95, 0.95, 0.95) : vec3(0.85, 0.35, 0.65));
+        col = mix(col, fc, f);
+        a = max(a, f);
+      }
+    }
+  } else if (type == 1) {                                 // shrub
+    a = max(blob(uv, vec2(0.5, 0.4), vec2(0.5, 0.38), seed, aa), blob(uv, vec2(0.28, 0.3), vec2(0.28, 0.26), seed + 3.0, aa));
+    col = mix(uLeaf, uGrass, 0.4 + 0.4 * vari) * (0.75 + 0.5 * vn(uv * 9.0 + seed * 7.0));
+    shadeLow = 0.5;
+  } else if (type == 2 || type == 8 || type == 9) {       // broadleaf / palm / acacia
+    float trunk = step(abs(uv.x - 0.5 - (type == 8 ? 0.06 * (uv.y - 0.3) : 0.0)), type == 8 ? 0.028 : (type == 9 ? 0.03 : 0.04)) * step(uv.y, type == 9 ? 0.72 : (type == 8 ? 0.82 : 0.5));   // (a palm's trunk runs right up into its fronds)
+    float crown = 0.0;
+    vec3 leaf = mix(uLeaf, uGrass, 0.25 * vari);
+    float twigs = 0.0;
+    if (type == 2) {
+      crown = max(blob(uv, vec2(0.5, 0.68), vec2(0.34, 0.30), seed, aa),
+              max(blob(uv, vec2(0.33, 0.58), vec2(0.22, 0.2), seed + 2.0, aa), blob(uv, vec2(0.67, 0.6), vec2(0.22, 0.2), seed + 5.0, aa)));
+      leaf *= 0.7 + 0.6 * vn(uv * 11.0 + seed * 9.0);
+      if (uLeafCover < 0.98) {                              // a season without full leaf: clumps of leaf along the branches, the bare twigs showing between them
+        if (uv.y > 0.34) twigs = bareBranches(uv, seed, aa);                                 // (only the crown's part of the sprite)
+        crown *= max(leafClumps(uv, seed, uLeafCover, aa), smoothstep(0.82, 0.98, uLeafCover));
+      }
+    } else if (type == 9) {
+      crown = max(blob(uv, vec2(0.5, 0.82), vec2(0.5, 0.11), seed, aa), blob(uv, vec2(0.3, 0.74), vec2(0.26, 0.07), seed + 4.0, aa));
+      leaf *= 0.8 + 0.4 * vn(uv * 12.0 + seed * 9.0);
+    } else {                                              // palm: drooping fronds out of the crown
+      vec2 q = uv - vec2(0.53, 0.80);
+      for (int k = 0; k < 6; k++) {
+        float fk = float(k);
+        float sd = (fk - 2.0 * floor(fk * 0.5) < 0.5) ? 1.0 : -1.0;
+        float s = q.x * sd / (0.30 + 0.16 * hh(seed, fk));
+        float rise = 0.20 + 0.16 * hh(seed, fk + 5.0);
+        float droop = 0.30 + 0.35 * hh(seed, fk + 9.0);
+        if (s > 0.0 && s < 1.0) {
+          float yc = rise * s - droop * s * s;
+          crown = max(crown, cover(abs(q.y - yc) - 0.030 * (1.0 - 0.6 * s), aa * 2.0));
+        }
+      }
+      crown = max(crown, cover(abs(q.x) - 0.02, aa) * step(0.0, q.y) * step(q.y, 0.1));
+      leaf = mix(uLeaf, vec3(0.2, 0.5, 0.15), 0.5);
+    }
+    a = max(max(crown, trunk), twigs);
+    col = crown > 0.0 ? leaf : vec3(0.20, 0.14, 0.09);
+    shadeLow = 0.35;
+  } else if (type == 3) {                                 // conifer: ragged stacked cones
+    float v = uv.y;
+    float wdt = 0.40 * (1.0 - (v - 0.08) / 0.92) * (1.0 + 0.22 * sin(v * 34.0 + seed * 6.0));
+    a = step(0.08, v) * cover(abs(uv.x - 0.5) - wdt, aa * 2.0) + step(abs(uv.x - 0.5), 0.025) * step(v, 0.1);
+    a = clamp(a, 0.0, 1.0);
+    col = uConifer * (0.7 + 0.5 * vn(uv * vec2(8.0, 14.0) + seed * 5.0));
+    shadeLow = 0.4;
   } else if (type >= 10) {                                // Christmas tree (10) and its reflection (11), with twinkling lights
     float v = uv.y;
     float tier = fract((v - 0.10) * 3.2);
@@ -435,6 +440,7 @@ void main() {
     col = uRock * (0.65 + 0.6 * vn(uv * 14.0 + seed * 3.0)) * (0.7 + 0.5 * uv.y);
     shadeLow = 0.2;
   }
+#endif
   if (uLights > 0.01 && (type == 2 || type == 3 || type == 4 || type == 8 || type == 9)) {   // Christmas lights on the trees once it is dark enough (uLights is 0 out of the season)
     vec4 tl = treeLights(uv, type, seed);
     emit += tl.rgb * uLights;
@@ -459,3 +465,6 @@ void main() {
   // lit bulbs are added after exposure (display-referred), so they look equally lit at night and at dusk
   oColor = vec4(toDisplay(L, vExpo, emit * 0.7 * (1.0 - vFog)), a);
 }`;
+
+// The Christmas scene's own program (the nativity, the wise men, the star, the sheep): the same source with only those shapes, so the landscape's program stays small.
+export const FRAG_SCENE = FRAG_PLANTS.replace('#version 300 es\n', '#version 300 es\n#define XMAS_SCENE 1\n');

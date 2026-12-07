@@ -26,7 +26,7 @@ import {
 } from './glsl-scene.js';
 import { flatPalette } from './flatsky.js';
 import { toES1, packSkyline, NOISE_ATLAS } from './portable.js';
-import { VERT_PLANTS, FRAG_PLANTS } from './glsl-plants.js';
+import { VERT_PLANTS, FRAG_PLANTS, FRAG_SCENE } from './glsl-plants.js';
 import { computeSky, DEG } from './astro.js';
 import { proceduralSkyline, horizonDip, SKYLINE_BINS, LANDSCAPES } from './landscape.js';
 import { CLEAR } from './weather.js';
@@ -250,6 +250,7 @@ export class SkyEngine {
     this.pLedAvg = this.es2 ? this._program(VERT_FULLSCREEN, FRAG_LED_AVG) : null;
     this.pStars = this._program(VERT_STARS, FRAG_STARS, { aStar: 0, aBV: 1 });
     this.pPlants = this._program(VERT_PLANTS, FRAG_PLANTS, { aInst: 0, aSeed: 1 });
+    this.pScene = this._program(VERT_PLANTS, FRAG_SCENE, { aInst: 0, aSeed: 1 });         // the nativity, wise men, star and sheep: their own small program
 
     // the tables: half floats, or (OpenGL ES 2) 8-bit textures with the colour packed in (portable.js), read texel by texel, so never filtered by the hardware
     const es2 = this.es2, F = es2 ? gl.RGBA8 : gl.RGBA16F, RGBA = gl.RGBA, HF = es2 ? gl.UNSIGNED_BYTE : gl.HALF_FLOAT;
@@ -1569,31 +1570,34 @@ export class SkyEngine {
     gl.enable(gl.BLEND);
     // colour: normal alpha blend; alpha channel: dst *= (1 - src) so stars are hidden behind plants
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
+    const setUniforms = () => {
+      this._1f('uMie', s.mie);
+      this._bindSkyUniforms(sky, sunAz, sunAlt, sunLux, moonAz, moonAlt, moonLux, natural, lp, camH);
+      this._1i('uAdapt', 8);
+      this._1i('uConsts', 10); this._bind(10, this.tConsts.tex);
+      this._m3('uCam', cam.mat);
+      this._2f('uTan', cam.tan[0], cam.tan[1]);
+      this._3f('uSunDir', sky.sun.dir);
+      this._1f('uEyeM', s.eyeM);
+      this._1f('uTime', (perfNow / 1000) % 100000 * (s.cloudMotion === 0 ? 0 : s.cloudMotion));
+      this._2f('uWind', w.wind[0], w.wind[1]);
+      this._1f('uKey', 0.36);
+      this._1f('uBoost', Math.max(0.2, s.nightBoost));
+      this._1f('uWet', Math.min(1, w.precip * (1 - w.snowfall)));
+      this._1f('uFogDens', w.fog * 0.025 + 1 / (Math.max(w.visKm, 0.3) * 1000));
+      this._3f('uLeaf', pal.leaf); this._3f('uConifer', pal.conifer); this._3f('uGrass', pal.grass);
+      this._3f('uDry', pal.dry); this._3f('uRock', pal.rock);
+      this._1f('uSnowCover', Math.max(pal.snow || 0, w.snowCover, this.snowPile || 0));
+      this._1f('uRime', !K || K.weather ? (w.rime || 0) : 0);
+      this._xmasLights = s.tree && s.tree.on ? christmasLightsLevel(sky.sun.alt, w.cloudDark) : 0;      // Christmas lights on the trees: in the season (when the tree is on), once it is dark enough
+      this._1f('uLights', this._xmasLights);
+      this._1f('uSand', this._sandLevel || 0);
+      this._1f('uLeafCover', pal.leafCover == null ? 1 : pal.leafCover);
+      this._1f('uOcean', s.landscape.ocean ? 1 : 0);
+      this._2f('uResPx', this.sceneTarget.w, this.sceneTarget.h);
+    };
     this._use(this.pPlants);
-    this._1f('uMie', s.mie);
-    this._bindSkyUniforms(sky, sunAz, sunAlt, sunLux, moonAz, moonAlt, moonLux, natural, lp, camH);
-    this._1i('uAdapt', 8);
-    this._1i('uConsts', 10); this._bind(10, this.tConsts.tex);
-    this._m3('uCam', cam.mat);
-    this._2f('uTan', cam.tan[0], cam.tan[1]);
-    this._3f('uSunDir', sky.sun.dir);
-    this._1f('uEyeM', s.eyeM);
-    this._1f('uTime', (perfNow / 1000) % 100000 * (s.cloudMotion === 0 ? 0 : s.cloudMotion));
-    this._2f('uWind', w.wind[0], w.wind[1]);
-    this._1f('uKey', 0.36);
-    this._1f('uBoost', Math.max(0.2, s.nightBoost));
-    this._1f('uWet', Math.min(1, w.precip * (1 - w.snowfall)));
-    this._1f('uFogDens', w.fog * 0.025 + 1 / (Math.max(w.visKm, 0.3) * 1000));
-    this._3f('uLeaf', pal.leaf); this._3f('uConifer', pal.conifer); this._3f('uGrass', pal.grass);
-    this._3f('uDry', pal.dry); this._3f('uRock', pal.rock);
-    this._1f('uSnowCover', Math.max(pal.snow || 0, w.snowCover, this.snowPile || 0));
-    this._1f('uRime', !K || K.weather ? (w.rime || 0) : 0);
-    this._xmasLights = s.tree && s.tree.on ? christmasLightsLevel(sky.sun.alt, w.cloudDark) : 0;      // Christmas lights on the trees: in the season (when the tree is on), once it is dark enough
-    this._1f('uLights', this._xmasLights);
-    this._1f('uSand', this._sandLevel || 0);
-    this._1f('uLeafCover', pal.leafCover == null ? 1 : pal.leafCover);
-    this._1f('uOcean', s.landscape.ocean ? 1 : 0);
-    this._2f('uResPx', this.sceneTarget.w, this.sceneTarget.h);
+    setUniforms();
     if (plantsOn) {
       gl.bindVertexArray(this.vaoPlants);
       this._drawSprites(p.count);
@@ -1601,6 +1605,8 @@ export class SkyEngine {
     if (treeOn) {                                   // the tree last, it is nearer than most plants; on the sea its reflection goes with it
       gl.bindVertexArray(this.vaoTree);
       this._drawSprites(s.landscape.ocean ? 2 : 1);
+      this._use(this.pScene);
+      setUniforms();
       this._1i('uXmas', 11); this._bind(11, this.texXmas);
       gl.bindVertexArray(s.landscape.ocean ? this.vaoSceneSea : this.vaoSceneLand);
       this._drawSprites(s.landscape.ocean ? this._sceneSeaN : this._sceneLandN);
