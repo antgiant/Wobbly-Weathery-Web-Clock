@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bakes data/xmas.png from two flat-cutout models, rendered from the front: the yard-cutout nativity (tools/art/nativity_yard_cutout.glb, without
 its own star: the page draws a glowing one) and the three wise men on camels (tools/art/wise_men_journeying_on_camels.glb, without its base board,
-turned to walk to the left, towards the nativity), plus a boat hull drawn here to carry them at sea.
+walking to the right, as they came from the east), plus a boat hull drawn here to carry them at sea.
 Atlas 1024 x 1024 (cells are read by js/sky/glsl-plants.js: keep the numbers in step):
   nativity (0, 0) 512 x 403    wise men (0, 409) 960 x 452    boat hull (0, 868) 960 x 110
 Run: python3 tools/bake-xmas.py   (needs Pillow and numpy)"""
@@ -68,7 +68,7 @@ def nativity():
     return render_glb('nativity_yard_cutout.glb', 512, 403, 440, skip=('star',))
 
 def wise():
-    return render_glb('wise_men_journeying_on_camels.glb', 960, 452, 950, skip=('base',), flip=True)
+    return render_glb('wise_men_journeying_on_camels.glb', 960, 452, 950, skip=('base',), flip=False)
 
 # ---------------------------------------------------------------- a boat hull for them at sea (the same flat wood as the models)
 WOOD = (99, 37, 10); WOOD_D = (60, 20, 6); GOLD = (231, 130, 19)
