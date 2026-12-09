@@ -1169,10 +1169,12 @@ vec3 shadeSky(vec3 d, out float skyMask) {
   vec4 mo = moonDisc(d, expo);
   L += mo.rgb * mo.a;               // added on top: the air in front of the moon still glows
   skyMask *= 1.0 - mo.a;
+#ifndef WOBBLY_ES2
   if (abs(uLandType - 2.0) < 0.1) {   // a city's light dome: the lights of the streets, scattered back by the air, glow orange along the horizon at night
     float cnight = 1.0 - smoothstep(-0.14, 0.01, uSunA.z);
     L += vec3(1.0, 0.62, 0.32) * exp(-max(d.y, 0.0) / 0.16) * cnight * 0.012 * (0.7 + 0.3 * smoothstep(0.0, 0.1, d.y + 0.05));
   }
+                   // (a small GPU cannot fit the sky program with the aurora and the rainbow in it: the Pi Zero and 3 go without)
   if (uAur.x > 0.01 && d.y > 0.0) {   // aurora: a wavy arc of curtains toward the magnetic pole, green below and pink above, striped with rays
     float az = atan(d.x, d.z), alt = asin(clamp(d.y, 0.0, 1.0));
     float da = az - uAur.z; da = atan(sin(da), cos(da));
@@ -1194,6 +1196,7 @@ vec3 shadeSky(vec3 d, out float skyMask) {
     float dark = 1.0 - 0.14 * smoothstep(42.4, 43.6, ang) * (1.0 - smoothstep(49.4, 50.4, ang));
     L *= mix(1.0, dark, uBow) * (1.0 + 3.2 * uBow * bowC);
   }
+#endif
   return L;
 }
 
@@ -1431,9 +1434,17 @@ vec4 finish(vec3 L, float alpha) {
     vec2 sp = gl_FragCoord.xy / uDpr;
     for (int k = 0; k < 2; k++) {
       float sc = k == 0 ? 1.0 : 0.6;
+#ifdef WOBBLY_ES2
+      float sn = uSnow;                                                     // (a small GPU: no sleet, no leaning rain, no ice-clear drops: the program has to be small enough to fit its registers)
+#else
       float sn = uSleet > 0.15 ? float(k) : uSnow;                          // sleet: one layer is rain, the other snow
+#endif
       float cellW = mix(5.0, 11.0, sn) / sc;
+#ifdef WOBBLY_ES2
+      float slant = (1.0 - sn) * 0.12;
+#else
       float slant = uLeanOn > 0.5 ? uLean * mix(1.0, 2.2, sn) : (1.0 - sn) * 0.12;      // wind: rain leans, snow (which falls slowly) is carried further
+#endif
       vec2 g = vec2(sp.x + sp.y * slant, sp.y);
       float cx = floor(g.x / cellW);
       float rnd = hash12(vec2(cx, float(k) * 17.0));
@@ -1445,11 +1456,16 @@ vec4 finish(vec3 L, float alpha) {
       float across = exp(-pow(fx * cellW / mix(0.55, 2.6, sn), 2.0));
       float along = sn > 0.5 ? exp(-pow((y - 0.5) * len * 5.0 / 3.0, 2.0))
                                 : smoothstep(0.0, 0.2, y) * (1.0 - smoothstep(0.2, 0.2 + 1.0 / 5.0, y));
+#ifdef WOBBLY_ES2
+      rainRel += vec3(0.55, 0.6, 0.68) * across * along * on * 0.20 * sc;
+#else
       vec3 dropCol = mix(vec3(0.55, 0.6, 0.68), vec3(0.72, 0.88, 1.0), uGlaze);       // freezing rain is clear and icy
       rainRel += dropCol * across * along * on * (0.20 + 0.06 * uGlaze) * sc;
+#endif
     }
   }
 
+#ifndef WOBBLY_ES2                   // (dust, rime, hail and the lightning bolt: left out on a small GPU for the same reason)
   // ---------- dust: sand blowing sideways along the wind (the brown cast is added after the tonemap, below) ----------
   if (uDust > 0.02) {
     vec2 dp = gl_FragCoord.xy / uDpr;
@@ -1492,7 +1508,9 @@ vec4 finish(vec3 L, float alpha) {
   }
 
   // ---------- lightning: the sky flashes, and the first strike of a flash is a jagged bolt ----------
+#endif
   if (uFlash > 0.001) rainRel += vec3(0.78, 0.84, 1.0) * uFlash * 0.7;
+#ifndef WOBBLY_ES2
   if (uBolt.w > 0.02) {
     vec2 bv = gl_FragCoord.xy / uRes;
     float bf = bv.y * 26.0, bi = floor(bf);
@@ -1502,10 +1520,13 @@ vec4 finish(vec3 L, float alpha) {
     float reach = smoothstep(uBolt.y - 0.02, uBolt.y + 0.02, bv.y);
     rainRel += vec3(0.9, 0.93, 1.0) * (exp(-pow(bd / 0.0022, 2.0)) + 0.35 * exp(-pow(bd / 0.012, 2.0))) * reach * uBolt.w * 1.4;
   }
+#endif
 
   // ---------- exposure, scotopic shift, tonemap ----------
   vec3 c = toDisplay(L, expo, rainRel);
+#ifndef WOBBLY_ES2
   c = mix(c, c * vec3(1.0, 0.68, 0.38) * 0.88 + vec3(0.09, 0.045, 0.0), uDust * 0.75);                  // dust: everything is seen through brown
+#endif
   // triangular dither avoids banding in the dark gradients
   float n1 = hash12(gl_FragCoord.xy + uFrame * 1.31);
   float n2 = hash12(gl_FragCoord.yx + uFrame * 2.17 + 11.0);
