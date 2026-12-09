@@ -28,6 +28,50 @@ case "${WOBBLY_ARCH:-$(uname -m)}" in
   *) die "no program for this machine type ($(uname -m))" ;;
 esac
 
+# OpenSSL 1.1.1 (Raspberry Pi OS bullseye, the Pi Zero's) cannot verify an Ed25519 signature from the command line at all ("operation not supported for this keytype"),
+# so when openssl cannot, python3 (on every Raspberry Pi OS) checks it: RFC 8032 verification on the public key's 32 bytes, the signature's 64, and the file.
+verify_py() {
+  command -v python3 >/dev/null 2>&1 || return 1
+  python3 -I - "$PUB" "$TMP/sig.bin" "$TMP/$ASSET" <<'PY'
+import sys, base64, hashlib, re
+pem, sigf, msgf = sys.argv[1:4]
+der = base64.b64decode(re.sub(r"-----[^-]+-----|\s", "", open(pem).read()))
+A, sig = der[-32:], open(sigf, "rb").read()
+if len(der) != 44 or len(sig) != 64: sys.exit(1)
+p = 2**255 - 19; q = 2**252 + 27742317777372353535851937790883648493
+d = -121665 * pow(121666, p - 2, p) % p
+def dec(b):
+    y = int.from_bytes(b, "little"); s = y >> 255; y &= (1 << 255) - 1
+    if y >= p: return None
+    u, v = (y * y - 1) % p, (d * y * y + 1) % p
+    x = pow(u * pow(v, 3, p) * pow(u * pow(v, 7, p), (p - 5) // 8, p), 1, p)
+    if (v * x * x - u) % p: x = x * pow(2, (p - 1) // 4, p) % p
+    if (v * x * x - u) % p: return None
+    if x == 0 and s: return None
+    if x & 1 != s: x = p - x
+    return (x, y, 1, x * y % p)
+def add(P, Q):
+    a = (P[1] - P[0]) * (Q[1] - Q[0]) % p; b = (P[1] + P[0]) * (Q[1] + Q[0]) % p
+    c = 2 * P[3] * Q[3] * d % p; e = 2 * P[2] * Q[2] % p
+    f, g, h, i = b - a, e - c, e + c, b + a
+    return (f * g % p, h * i % p, g * h % p, f * i % p)
+def mul(k, P):
+    R = (0, 1, 1, 0)
+    while k:
+        if k & 1: R = add(R, P)
+        P = add(P, P); k >>= 1
+    return R
+def eq(P, Q): return (P[0] * Q[2] - Q[0] * P[2]) % p == 0 and (P[1] * Q[2] - Q[1] * P[2]) % p == 0
+By = 4 * pow(5, p - 2, p) % p
+B = dec(By.to_bytes(32, "little"))
+R, A_ = dec(sig[:32]), dec(A); S = int.from_bytes(sig[32:], "little")
+if R is None or A_ is None or S >= q: sys.exit(1)
+h = hashlib.sha512(sig[:32] + A + open(msgf, "rb").read()).digest()
+k = int.from_bytes(h, "little") % q
+sys.exit(0 if eq(mul(S, B), add(R, mul(k, A_))) else 1)
+PY
+}
+
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 fetch() { "$CURL" -sSL --fail -m 120 -o "$2" "$BASE/$1" || die "could not download $1 from $BASE"; }
 
@@ -56,6 +100,7 @@ if [ -f "$PUB" ]; then
   # OpenSSL 3 wants -rawin for Ed25519; OpenSSL 1.1.1 (Raspberry Pi OS bullseye, the Pi Zero's) does not know the option and takes the file as the whole message without it: try both
   openssl pkeyutl -verify -rawin -pubin -inkey "$PUB" -sigfile "$TMP/sig.bin" -in "$TMP/$ASSET" >/dev/null 2>&1 \
     || openssl pkeyutl -verify -pubin -inkey "$PUB" -sigfile "$TMP/sig.bin" -in "$TMP/$ASSET" >/dev/null 2>&1 \
+    || verify_py \
     || die "the signature does not match the release key: nothing was changed"
   say "signature ok"
 else
