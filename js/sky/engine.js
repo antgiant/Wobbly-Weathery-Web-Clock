@@ -1083,7 +1083,7 @@ export class SkyEngine {
     this._2f('uRes', cw, ch);
     this._3f('uLight', g.light);
     this._3f('uLightCol', g.lightCol);
-    this._4f('uGlow', g.glow, led ? Math.max(2, Math.floor(Math.min(cw / g.led.cols, ch / g.led.rows))) : 0, 0, 0);
+    this._4f('uGlow', g.glow, led ? Math.max(2, Math.floor(Math.min(cw / g.led.cols, ch / g.led.rows))) : 0, g.tint || 0, 0);
     this._3f('uGlowCol', g.glowCol);
     this._3f('uInk', g.ink);
     this._1f('uContrast', g.contrast);

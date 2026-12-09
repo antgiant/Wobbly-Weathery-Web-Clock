@@ -253,11 +253,11 @@ vec4 treeLights(vec2 uv, int type, float seed) {
   for (int k = 0; k < TREE_BULBS; k++) {
     float fk = float(k), t = (fk + 0.5) / float(TREE_BULBS);
     vec2 p = vec2(0.5, 0.5);
-    float ang = fk * 2.39996 + seed * 6.28318, rr = sqrt(t) * 0.85;
+    float ang = fk * 2.39996 + seed * 6.28318, rr = (k - 2 * (k / 2)) == 0 ? 0.97 : 0.45 + 0.4 * fract(fk * 0.618 + seed);       // (half the bulbs along the outer edge of the shape, as a string of lights is hung over the outside of a tree, the rest inside)
     if (type == 3) { float bv = 0.12 + 0.76 * t, bw = 0.40 * (1.0 - (bv - 0.08) / 0.92) * 0.8; p = vec2(0.5 + bw * sin(fk * 2.4 + seed * 6.0), bv); }
-    else if (type == 2) p = vec2(0.5 + 0.30 * rr * cos(ang), 0.66 + 0.25 * rr * sin(ang));
+    else if (type == 2) p = vec2(0.5 + 0.33 * rr * cos(ang), 0.68 + 0.29 * rr * sin(ang));
     else if (type == 9) p = vec2(0.5 + 0.46 * rr * cos(ang), 0.82 + 0.085 * rr * sin(ang));
-    else if (type == 8) p = vec2(0.53 + 0.27 * rr * cos(ang), 0.79 + 0.11 * rr * sin(ang));
+    else if (type == 8) p = vec2(0.53 + 0.33 * rr * cos(ang), 0.79 + 0.12 * rr * sin(ang));
     else {                                                // the giant cactus: round the trunk, then out along the arms it has
       if (k < 10) p = vec2(0.5 + 0.085 * sin(fk * 2.1), 0.08 + 0.82 * fk / 9.0);
       else if (k < 13) p = seed >= 0.5 ? vec2(0.24 + 0.13 * float(k - 10), 0.42) : vec2(0.5 + 0.085 * sin(fk * 2.1), 0.2 + 0.1 * float(k - 10));
@@ -289,7 +289,7 @@ void main() {
   float shadeLow = 0.0;                                  // 1 = ambient-occluded at the base
 
 #ifdef XMAS_SCENE
-  if (type >= 12 && type <= 14) {                  // the yard-cutout nativity (12), the wise men on camels (13), and on a boat (14): painted cutouts from data/xmas.png, floodlit once it is dark
+  if (type >= 12 && type <= 14) {                  // the yard-cutout nativity (12), the wise men on camels (13), and on a boat (14): painted cutouts from data/xmas.png, a little floodlit once it is dark
     vec4 tx;
     if (type == 12) tx = texture(uXmas, vec2(uv.x * 0.5, (1.0 - uv.y) * 0.39355));
     else if (type == 13) tx = texture(uXmas, vec2(uv.x * 0.9375, 0.39941 + (1.0 - uv.y) * 0.44141));
@@ -303,7 +303,7 @@ void main() {
     }
     col = tx.rgb * tx.rgb * (0.5 + 0.5 * tx.rgb);         // (sRGB paint to the linear-ish albedo the lighting expects)
     a = tx.a;
-    emit += tx.rgb * 0.5 * uLights * tx.a;
+    emit += tx.rgb * vec3(1.0, 0.85, 0.6) * 0.045 * uLights * tx.a;      // a dim floodlight on the cutouts at night, not a glow of their own
     shadeLow = 0.25;
     if (type == 12) {                                     // the star above the roof (a real glow, in place of the model's flat one) and its beam down on the stable
       vec2 sd = (uv - vec2(0.5, 0.915)) * vec2(1.271, 1.0);
