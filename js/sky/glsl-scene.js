@@ -578,6 +578,10 @@ void bodyGlass() {
   if (stained) lamp *= 1.0 + 0.9 * pow(smoothstep(0.45, 0.98, h), 2.0);   // brightest down the middle of the tube
   c += lamp * (stained ? 1.15 : 0.80);
   if (!stained) c += emit * glow * 0.10 * (1.0 - frost * 0.4);        // faint all-over fill so thin strokes light up too
+  if (stained && uGlow.z > 0.01) {                                    // by day the lights are off: the tube is just glass coloured by where each light sits
+    vec3 hue = (emit + 0.04) / (max(emit.r, max(emit.g, emit.b)) + 0.04);
+    c = mix(c, c * hue * 1.15, uGlow.z * (0.55 + 0.4 * core));
+  }
 
   // the body of the glass is made readable first; the glints and the rim go on top, so it still looks like glass
   if (!stained) c = bodyTone(c, stroke);                               // (a lit tube keeps its colours: the outline carries it)
@@ -703,6 +707,10 @@ void bodyLit() {
   if (stained) lamp *= 1.0 + 0.9 * pow(smoothstep(0.45, 0.98, h), 2.0);   // brightest down the middle of the tube
   c += lamp * (stained ? 1.15 : 0.80);
   if (!stained) c += emit * glow * 0.10 * (1.0 - frost * 0.4);        // faint all-over fill so thin strokes light up too
+  if (stained && uGlow.z > 0.01) {                                    // by day the lights are off: the tube is just glass coloured by where each light sits
+    vec3 hue = (emit + 0.04) / (max(emit.r, max(emit.g, emit.b)) + 0.04);
+    c = mix(c, c * hue * 1.15, uGlow.z * (0.55 + 0.4 * core));
+  }
 
   // the body of the glass is made readable first; the glints and the rim go on top, so it still looks like glass
   if (!stained) c = bodyTone(c, stroke);                               // (a lit tube keeps its colours: the outline carries it)

@@ -14,6 +14,7 @@
 
 import { conf, clockStyleNow } from '../config.js';
 import { getSim } from '../simtime.js';
+import { christmasLightsLevel } from '../season.js';
 import { every } from './scheduler.js';
 import { DropSim, drawDrops, dropGeometry } from './drops.js';
 import { applyLedPanel } from './ledpanel.js';
@@ -338,7 +339,8 @@ export function initGlass(engine, getBasis) {
       else { lx = -0.4; ly = 0.9; }                                  // light is straight ahead / behind
     }
     const n = Math.hypot(lx, ly) || 1;
-    engine.setGlass({ light: [lx / n, ly / n, strength], lightCol: col, glowCol: glowColor() });
+    tubeNight = christmasLightsLevel(sunAlt);
+    engine.setGlass({ light: [lx / n, ly / n, strength], lightCol: col, glowCol: glowColor(), glow: glowAmount(), tint: style() === 'stained' ? 1 - tubeNight : 0 });
   }
 
   // colour of the light inside liquid glass
@@ -352,9 +354,11 @@ export function initGlass(engine, getBasis) {
     return GLOWS[conf.glassGlowColor] || GLOWS.warm;
   }
   // stained glass always glows a little, the slider only makes it brighter; liquid glass is unlit at 0
+  // The coloured tube's lights are only on when it is dark enough (as for the Christmas lights on the trees); by day it is just coloured glass.
+  let tubeNight = 1;
   const glowAmount = () => {
     const g = Math.min(1, Math.max(0, +conf.glassGlow || 0));
-    return style() === 'stained' ? 0.55 + 0.45 * g : style() === 'glass' ? g : 0;
+    return style() === 'stained' ? (0.55 + 0.45 * g) * tubeNight : style() === 'glass' ? g : 0;
   };
 
   function apply() {
@@ -369,6 +373,7 @@ export function initGlass(engine, getBasis) {
       mode: st === 'glass' ? 1 : st === 'stained' ? 2 : led() ? 3 : 0,
       frost: Math.min(1, Math.max(0, +conf.glassFrost)),
       glow: glowAmount(),
+      tint: st === 'stained' ? 1 - tubeNight : 0,
       contrast: { off: 0, auto: 0.85, high: 1 }[conf.legibility] ?? 0.85,
       glowCol: glowColor(),
     });
