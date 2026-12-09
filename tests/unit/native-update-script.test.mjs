@@ -95,14 +95,15 @@ check('the timer runs in the quiet hours (3 at night, spread over an hour) and c
   srv.kill();
   check('a release behind a redirect (GitHub\'s latest-release address) is found, checked and installed', r.status === 0 && mc.version() === 'wobbly-clock-run 0.2.0', r.stdout + r.stderr);
 }
-// 9. an OpenSSL 1.1.1 (the Pi Zero's, Raspberry Pi OS bullseye) does not know pkeyutl -rawin: a stand-in "openssl" refuses the option the way 1.1.1 does and, without it, verifies like 1.1.1 (the file is the whole message)
+// 9. an OpenSSL 1.1.1 (the Pi Zero's, Raspberry Pi OS bullseye) cannot verify an Ed25519 signature from the command line at all: pkeyutl -verify says "operation not supported for this keytype" with or without -rawin
+// (found on the real Zero, 2026-12-09; an earlier stand-in wrongly assumed it could). A stand-in "openssl" fails that way; the update must still verify, with python3, and still refuse a forged signature.
 {
   const bin = path.join(dir, 'oldssl'); fs.mkdirSync(bin, { recursive: true });
   const real = execFileSync('sh', ['-c', 'command -v openssl'], { encoding: 'utf8' }).trim();
-  fs.writeFileSync(path.join(bin, 'openssl'), sh(`if [ "$1" = pkeyutl ]; then for a in "$@"; do [ "$a" = -rawin ] && { echo "pkeyutl: Unknown option: -rawin" >&2; exit 1; }; done; exec ${real} "$@" -rawin; fi\nexec ${real} "$@"`));
+  fs.writeFileSync(path.join(bin, 'openssl'), sh(`if [ "$1" = pkeyutl ]; then for a in "$@"; do [ "$a" = -rawin ] && { echo "pkeyutl: Unknown option: -rawin" >&2; exit 1; }; done; echo "pkeyutl: Error initializing context: operation not supported for this keytype" >&2; exit 1; fi\nexec ${real} "$@"`));
   fs.chmodSync(path.join(bin, 'openssl'), 0o755);
   mc = machine('0.1.0'); r = run(mc, release('oldssl-good', '0.2.0'), { PATH: `${bin}:${process.env.PATH}` });
-  check('with an OpenSSL that has no -rawin (1.1.1) a correctly signed release still verifies and installs', r.status === 0 && /signature ok/.test(r.stdout) && mc.version() === 'wobbly-clock-run 0.2.0', r.stdout + r.stderr);
+  check('with an OpenSSL that cannot verify Ed25519 (1.1.1) a correctly signed release still verifies (with python3) and installs', r.status === 0 && /signature ok/.test(r.stdout) && mc.version() === 'wobbly-clock-run 0.2.0', r.stdout + r.stderr);
   mc = machine('0.1.0'); r = run(mc, release('oldssl-forged', '0.2.0', { forged: true }), { PATH: `${bin}:${process.env.PATH}` });
   check('and with that OpenSSL a forged signature is still refused', r.status !== 0 && /signature does not match/.test(r.stdout + r.stderr) && mc.version() === 'wobbly-clock-run 0.1.0', r.stdout + r.stderr);
 }
